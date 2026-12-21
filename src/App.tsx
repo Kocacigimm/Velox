@@ -21,7 +21,7 @@ import type {
   FilterKey,
   NewDownloadRequest,
 } from "./types";
-import { formatSpeed } from "./utils";
+import { formatSpeed, localizeError } from "./utils";
 import { setLocale, t } from "./i18n";
 
 const SPEED_HISTORY_LEN = 36;
@@ -55,6 +55,9 @@ export default function App() {
   const [showTorrentModal, setShowTorrentModal] = useState(false);
   const [torrentInitialSource, setTorrentInitialSource] = useState("");
   const [showStats, setShowStats] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<string | null>(null);
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updateMessage, setUpdateMessage] = useState<string | null>(null);
   const [miniMode, setMiniMode] = useState(false);
   const [addInitialUrl, setAddInitialUrl] = useState("");
   const [showSettings, setShowSettings] = useState(false);
@@ -318,6 +321,34 @@ export default function App() {
     }
   };
 
+  // Silent update check a few seconds after launch (never blocks startup).
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    const timer = window.setTimeout(() => {
+      api
+        .checkForUpdates()
+        .then((version) => {
+          if (version) setAvailableUpdate(version);
+        })
+        .catch(() => {});
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const handleInstallUpdate = async () => {
+    setUpdateBusy(true);
+    setUpdateMessage(t("settings.updateDownloading"));
+    try {
+      await api.installUpdate();
+      setUpdateMessage(t("settings.updateInstalled"));
+      setAvailableUpdate(null);
+    } catch (err) {
+      setUpdateMessage(localizeError(err));
+    } finally {
+      setUpdateBusy(false);
+    }
+  };
+
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {    e.preventDefault();
     if (!isDraggingUrl) setIsDraggingUrl(true);
   };
@@ -457,6 +488,45 @@ export default function App() {
           hasActiveDownloads={hasActiveDownloads}
           hasPausedDownloads={hasPausedDownloads}
         />
+
+        {availableUpdate && (
+          <div
+            className="mx-4 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[12px]"
+            style={{
+              borderColor: "var(--accent)",
+              background: "var(--accent-soft)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <span>
+              {t("settings.updateAvailable")}: <strong>v{availableUpdate}</strong>
+            </span>
+            <div className="flex items-center gap-2">
+              {updateMessage && (
+                <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  {updateMessage}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={handleInstallUpdate}
+                disabled={updateBusy}
+                className="rounded-md px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-50"
+                style={{ background: "var(--accent)" }}
+              >
+                {t("settings.installUpdate")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAvailableUpdate(null)}
+                className="text-[11px]"
+                style={{ color: "var(--text-muted)" }}
+              >
+                {t("settings.updateLater")}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="flex-1 overflow-y-auto px-4 py-3">
           {filteredDownloads.length === 0 ? (
