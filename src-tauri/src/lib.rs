@@ -359,6 +359,8 @@ async fn update_settings(
         let _ = app.remove_tray_by_id(TRAY_ID);
         let _ = setup_tray(&app, &saved.language);
     }
+    // Applies to the torrent session the next time it starts.
+    state.torrent.set_proxy_url(saved.proxy_url.clone());
     Ok(saved)
 }
 
@@ -719,7 +721,7 @@ fn spawn_torrent_event_forwarder(
                     let _ = app
                         .notification()
                         .builder()
-                        .title("Torrent Tamamlandı")
+                        .title(ui_text(&settings.language, "notify.torrentCompleted"))
                         .body(evt.name)
                         .show();
                 }
@@ -750,7 +752,7 @@ fn spawn_torrent_event_forwarder(
                     let _ = app
                         .notification()
                         .builder()
-                        .title("Torrent Hatası")
+                        .title(ui_text(&settings.language, "notify.torrentFailed"))
                         .body(evt.error_message.unwrap_or_else(|| "Bilinmeyen hata".into()))
                         .show();
                 }
@@ -1100,9 +1102,9 @@ fn set_autostart_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
     }
 }
 
-/// Tray menu labels. The tray lives in Rust, so it keeps its own small
-/// dictionary; unknown languages fall back to English.
-fn tray_text(lang: &str, key: &str) -> &'static str {
+/// Small Rust-side dictionary for strings shown outside the webview (tray
+/// menu, OS notifications); unknown languages fall back to English.
+fn ui_text(lang: &str, key: &str) -> &'static str {
     match (lang, key) {
         ("tr", "show") => "Velox'u Göster",
         ("tr", "pause") => "Tümünü Duraklat",
@@ -1132,6 +1134,38 @@ fn tray_text(lang: &str, key: &str) -> &'static str {
         ("ko", "pause") => "모두 일시 중지",
         ("ko", "resume") => "모두 시작",
         ("ko", "quit") => "종료",
+        ("tr", "notify.downloadCompleted") => "İndirme Tamamlandı",
+        ("tr", "notify.downloadFailed") => "İndirme Hatası",
+        ("tr", "notify.torrentCompleted") => "Torrent Tamamlandı",
+        ("tr", "notify.torrentFailed") => "Torrent Hatası",
+        ("de", "notify.downloadCompleted") => "Download abgeschlossen",
+        ("de", "notify.downloadFailed") => "Download fehlgeschlagen",
+        ("de", "notify.torrentCompleted") => "Torrent abgeschlossen",
+        ("de", "notify.torrentFailed") => "Torrent fehlgeschlagen",
+        ("ru", "notify.downloadCompleted") => "Загрузка завершена",
+        ("ru", "notify.downloadFailed") => "Ошибка загрузки",
+        ("ru", "notify.torrentCompleted") => "Торрент завершён",
+        ("ru", "notify.torrentFailed") => "Ошибка торрента",
+        ("es", "notify.downloadCompleted") => "Descarga completada",
+        ("es", "notify.downloadFailed") => "Error de descarga",
+        ("es", "notify.torrentCompleted") => "Torrent completado",
+        ("es", "notify.torrentFailed") => "Error del torrent",
+        ("zh", "notify.downloadCompleted") => "下载完成",
+        ("zh", "notify.downloadFailed") => "下载失败",
+        ("zh", "notify.torrentCompleted") => "种子下载完成",
+        ("zh", "notify.torrentFailed") => "种子下载失败",
+        ("ja", "notify.downloadCompleted") => "ダウンロード完了",
+        ("ja", "notify.downloadFailed") => "ダウンロード失敗",
+        ("ja", "notify.torrentCompleted") => "トレント完了",
+        ("ja", "notify.torrentFailed") => "トレント失敗",
+        ("ko", "notify.downloadCompleted") => "다운로드 완료",
+        ("ko", "notify.downloadFailed") => "다운로드 실패",
+        ("ko", "notify.torrentCompleted") => "토렌트 완료",
+        ("ko", "notify.torrentFailed") => "토렌트 실패",
+        (_, "notify.downloadCompleted") => "Download Completed",
+        (_, "notify.downloadFailed") => "Download Failed",
+        (_, "notify.torrentCompleted") => "Torrent Completed",
+        (_, "notify.torrentFailed") => "Torrent Failed",
         (_, "show") => "Show Velox",
         (_, "pause") => "Pause All",
         (_, "resume") => "Resume All",
@@ -1142,11 +1176,11 @@ fn tray_text(lang: &str, key: &str) -> &'static str {
 const TRAY_ID: &str = "main-tray";
 
 fn setup_tray(app: &AppHandle, lang: &str) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", tray_text(lang, "show"), true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause_all", tray_text(lang, "pause"), true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", ui_text(lang, "show"), true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause_all", ui_text(lang, "pause"), true, None::<&str>)?;
     let resume =
-        MenuItem::with_id(app, "resume_all", tray_text(lang, "resume"), true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", tray_text(lang, "quit"), true, None::<&str>)?;
+        MenuItem::with_id(app, "resume_all", ui_text(lang, "resume"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", ui_text(lang, "quit"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &pause, &resume, &quit])?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
@@ -1274,10 +1308,8 @@ pub fn run() {
                     let _ = handle.emit("velox://progress", &evt);
 
                     if prev != Some(evt.status) {
-                        let notifications_enabled = notify_engine
-                            .get_settings()
-                            .await
-                            .notifications_enabled;
+                        let settings = notify_engine.get_settings().await;
+                        let notifications_enabled = settings.notifications_enabled;
                         if evt.status == DownloadStatus::Completed {
                             let done_item = notify_engine
                                 .list_downloads()
@@ -1290,7 +1322,6 @@ pub fn run() {
 
                             // Auto-extract archive if enabled in settings
                             if let Some(ref item) = done_item {
-                                let settings = notify_engine.get_settings().await;
                                 if settings.auto_extract_archives {
                                     let p = std::path::PathBuf::from(&item.full_path);
                                     if velox_core::archive::is_supported_archive(&p) {
@@ -1305,7 +1336,7 @@ pub fn run() {
                                 let _ = handle
                                     .notification()
                                     .builder()
-                                    .title("İndirme Tamamlandı")
+                                    .title(ui_text(&settings.language, "notify.downloadCompleted"))
                                     .body(name)
                                     .show();
                             }
@@ -1317,7 +1348,7 @@ pub fn run() {
                             let _ = handle
                                 .notification()
                                 .builder()
-                                .title("İndirme Hatası")
+                                .title(ui_text(&settings.language, "notify.downloadFailed"))
                                 .body(msg)
                                 .show();
                         }
@@ -1362,6 +1393,7 @@ pub fn run() {
                     }
                 }
                 let settings = startup_engine.get_settings().await;
+                startup_torrent.set_proxy_url(settings.proxy_url.clone());
                 if settings.resume_queued_on_startup {
                     startup_engine.resume_queued().await;
                 }

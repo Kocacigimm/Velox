@@ -1,8 +1,8 @@
 use crate::error::{VeloxError, VeloxResult};
 use crate::models::default_downloads_dir;
 use librqbit::{
-    AddTorrent, AddTorrentOptions, Magnet, ManagedTorrent, Session, SessionOptions,
-    SessionPersistenceConfig,
+    AddTorrent, AddTorrentOptions, ConnectionOptions, Magnet, ManagedTorrent, Session,
+    SessionOptions, SessionPersistenceConfig,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -49,6 +49,8 @@ struct TorrentEntry {
 pub struct TorrentManager {
     session: Arc<OnceCell<Arc<Session>>>,
     entries: Arc<Mutex<HashMap<String, TorrentEntry>>>,
+    /// SOCKS proxy for outgoing connections, applied when the session initializes.
+    proxy_url: Arc<std::sync::Mutex<Option<String>>>,
 }
 
 impl TorrentManager {
@@ -56,11 +58,23 @@ impl TorrentManager {
         Self {
             session: Arc::new(OnceCell::new()),
             entries: Arc::new(Mutex::new(HashMap::new())),
+            proxy_url: Arc::new(std::sync::Mutex::new(None)),
         }
+    }
+
+    /// Sets the SOCKS proxy used by the torrent session. Only SOCKS URLs are
+    /// supported by librqbit; HTTP proxies are ignored. Applies the next time
+    /// the session starts (i.e. after an app restart).
+    pub fn set_proxy_url(&self, proxy_url: Option<String>) {
+        let proxy = proxy_url
+            .map(|url| url.trim().to_string())
+            .filter(|url| !url.is_empty() && url.to_ascii_lowercase().starts_with("socks"));
+        *self.proxy_url.lock().unwrap() = proxy;
     }
 
     async fn get_session(&self, save_dir: &std::path::Path) -> VeloxResult<Arc<Session>> {
         let dir = save_dir.to_path_buf();
+        let proxy = self.proxy_url.lock().unwrap().clone();
         self.session
             .get_or_try_init(|| async move {
                 std::fs::create_dir_all(&dir)?;
@@ -71,6 +85,10 @@ impl TorrentManager {
                         folder: Some(dir.join(".velox-session")),
                     }),
                     fastresume: true,
+                    connect: proxy.map(|url| ConnectionOptions {
+                        proxy_url: Some(url),
+                        ..Default::default()
+                    }),
                     ..Default::default()
                 };
                 let session =
