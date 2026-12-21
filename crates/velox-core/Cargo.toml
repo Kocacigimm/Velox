@@ -1,0 +1,24 @@
+[package]
+name = "velox-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "6.0"
+futures-util = "0.3"
+librqbit = "9.1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "gzip", "brotli", "deflate", "socks"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+thiserror = "2.0"
+tokio = { version = "1.43", features = ["full"] }
+tokio-util = "0.7"
+url = "2.5"
+uuid = { version = "1.12", features = ["v4", "serde"] }
+
+[dev-dependencies]
+tokio = { version = "1.43", features = ["test-util", "macros", "rt-multi-thread"] }

@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Velox Download Manager",
+  "version": "0.1.0",
+  "description": "Tarayıcı indirmelerini Velox çok parçalı indirme yöneticisine aktarır.",
+  "permissions": ["downloads", "contextMenus", "storage", "notifications", "nativeMessaging"],
+  "host_permissions": ["http://127.0.0.1:41920/*"],
+  "background": { "scripts": ["background.js"] },
+  "action": { "default_title": "Velox", "default_popup": "popup.html" },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "velox@velox.local",
+      "strict_min_version": "121.0"
+    }
+  }
+}
