@@ -115,7 +115,9 @@ pub async fn probe_media(url: &str, proxy: Option<&str>) -> VeloxResult<MediaInf
     let output = Command::new("yt-dlp")
         .env("PYTHONUTF8", "1")
         .env("PYTHONIOENCODING", "utf-8")
-        .args(["--dump-single-json", "--no-playlist", "--no-warnings", url.trim()])
+        .args(["--dump-single-json", "--no-playlist", "--no-warnings"])
+        .arg("--")
+        .arg(url.trim())
         .args(proxy_args(proxy))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -236,8 +238,9 @@ pub async fn probe_playlist(url: &str, proxy: Option<&str>) -> VeloxResult<Playl
             "--flat-playlist",
             "--dump-single-json",
             "--no-warnings",
-            url.trim(),
         ])
+        .arg("--")
+        .arg(url.trim())
         .args(proxy_args(proxy))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -446,6 +449,7 @@ pub async fn download_media(
         ]);
     }
 
+    args.push("--".to_string());
     args.push(url.clone());
     args.extend(proxy_args(proxy.as_deref()));
     if limit_rate_bps > 0 {

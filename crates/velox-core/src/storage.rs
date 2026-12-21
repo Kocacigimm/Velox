@@ -58,7 +58,8 @@ impl Storage {
                 custom_headers TEXT NOT NULL DEFAULT '{}',
                 sha256 TEXT,
                 speed_limit_bps INTEGER NOT NULL DEFAULT 0,
-                queue_position INTEGER NOT NULL DEFAULT 0
+                queue_position INTEGER NOT NULL DEFAULT 0,
+                etag TEXT
             );
 
             CREATE TABLE IF NOT EXISTS segments (
@@ -92,6 +93,7 @@ impl Storage {
             "ALTER TABLE downloads ADD COLUMN queue_position INTEGER NOT NULL DEFAULT 0",
             [],
         );
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN etag TEXT", []);
         Ok(())
     }
 
@@ -118,8 +120,8 @@ impl Storage {
                 id, url, file_name, save_dir, full_path, category, status,
                 total_size, downloaded_size, resumable, segment_count,
                 mime_type, error_message, created_at, completed_at, custom_headers, sha256,
-                speed_limit_bps
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
+                speed_limit_bps, etag
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
             ON CONFLICT(id) DO UPDATE SET
                 file_name = excluded.file_name,
                 save_dir = excluded.save_dir,
@@ -135,7 +137,8 @@ impl Storage {
                 completed_at = excluded.completed_at,
                 custom_headers = excluded.custom_headers,
                 sha256 = COALESCE(excluded.sha256, downloads.sha256),
-                speed_limit_bps = excluded.speed_limit_bps
+                speed_limit_bps = excluded.speed_limit_bps,
+                etag = COALESCE(excluded.etag, downloads.etag)
             "#,
             params![
                 item.id,
@@ -156,6 +159,7 @@ impl Storage {
                 headers_json,
                 item.sha256,
                 item.speed_limit_bps as i64,
+                item.etag,
             ],
         )?;
 
@@ -375,14 +379,27 @@ impl Storage {
             "UPDATE downloads SET downloaded_size = ?1 WHERE id = ?2",
             params![downloaded_size as i64, id],
         )?;
+        // Work stealing creates new segments and shrinks existing ones while a
+        // download runs, so the whole layout has to be written, not only the
+        // byte counters. One transaction keeps the split atomic on disk.
         for seg in segments {
             tx.execute(
-                "UPDATE segments SET downloaded_bytes = ?1, done = ?2 WHERE download_id = ?3 AND idx = ?4",
+                r#"
+                INSERT INTO segments (download_id, idx, start_byte, end_byte, downloaded_bytes, done)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                ON CONFLICT(download_id, idx) DO UPDATE SET
+                    start_byte = excluded.start_byte,
+                    end_byte = excluded.end_byte,
+                    downloaded_bytes = excluded.downloaded_bytes,
+                    done = excluded.done
+                "#,
                 params![
+                    id,
+                    seg.index,
+                    seg.start_byte as i64,
+                    seg.end_byte as i64,
                     seg.downloaded_bytes as i64,
                     if seg.done { 1 } else { 0 },
-                    id,
-                    seg.index
                 ],
             )?;
         }
@@ -397,7 +414,7 @@ impl Storage {
             SELECT id, url, file_name, save_dir, full_path, category, status,
                    total_size, downloaded_size, resumable, segment_count,
                    mime_type, error_message, created_at, completed_at,
-                   custom_headers, sha256, speed_limit_bps
+                   custom_headers, sha256, speed_limit_bps, etag
             FROM downloads WHERE id = ?1
             "#,
         )?;
@@ -425,7 +442,7 @@ impl Storage {
             SELECT id, url, file_name, save_dir, full_path, category, status,
                    total_size, downloaded_size, resumable, segment_count,
                    mime_type, error_message, created_at, completed_at,
-                   custom_headers, sha256, speed_limit_bps
+                   custom_headers, sha256, speed_limit_bps, etag
             FROM downloads
             WHERE url = ?1 AND status IN ('queued', 'downloading')
             ORDER BY created_at DESC LIMIT 1
@@ -453,7 +470,7 @@ impl Storage {
             SELECT id, url, file_name, save_dir, full_path, category, status,
                    total_size, downloaded_size, resumable, segment_count,
                    mime_type, error_message, created_at, completed_at,
-                   custom_headers, sha256, speed_limit_bps
+                   custom_headers, sha256, speed_limit_bps, etag
             FROM downloads ORDER BY created_at DESC
             "#,
         )?;
@@ -562,6 +579,7 @@ impl Storage {
             custom_headers,
             sha256: row.get(16)?,
             speed_limit_bps: row.get::<_, i64>(17)? as u64,
+            etag: row.get(18)?,
         })
     }
 }
@@ -594,6 +612,7 @@ mod tests {
             custom_headers: HashMap::new(),
             sha256: None,
             speed_limit_bps: 0,
+            etag: None,
         }
     }
 

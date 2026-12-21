@@ -30,6 +30,8 @@ fn build_http_client(proxy_url: Option<&str>) -> VeloxResult<Client> {
     let mut builder = Client::builder()
         .user_agent("Velox/0.1.0 (Cross-Platform Download Manager)")
         .connect_timeout(Duration::from_secs(20))
+        // A stalled connection must fail and retry instead of hanging forever.
+        .read_timeout(Duration::from_secs(30))
         .redirect(reqwest::redirect::Policy::limited(10));
     if let Some(proxy) = proxy_url.map(str::trim).filter(|p| !p.is_empty()) {
         let proxy = reqwest::Proxy::all(proxy).map_err(|e| {
@@ -262,6 +264,7 @@ impl VeloxEngine {
             custom_headers: HashMap::new(),
             sha256: None,
             speed_limit_bps: 0,
+            etag: None,
         };
         self.storage.upsert_download(&item)?;
         Ok(item)
@@ -435,6 +438,13 @@ impl VeloxEngine {
 
         std::fs::create_dir_all(&base_dir)?;
         let full_path = resolve_unique_path(&base_dir, &file_name);
+        // Reserve the target path immediately: when two downloads with the same
+        // name are added before either starts, the part file does not exist yet
+        // and both would resolve to the same path.
+        let reserved_part = part_file_path(&full_path.to_string_lossy());
+        if !reserved_part.exists() {
+            std::fs::File::create(&reserved_part)?;
+        }
         let final_name = full_path
             .file_name()
             .and_then(|n| n.to_str())
@@ -471,6 +481,7 @@ impl VeloxEngine {
             custom_headers,
             sha256: None,
             speed_limit_bps: req.speed_limit_bps.unwrap_or(0),
+            etag: probe.etag.clone(),
         };
 
         self.storage.upsert_download(&item)?;
@@ -777,13 +788,21 @@ impl VeloxEngine {
 
     async fn run_download_task(
         &self,
-        item: DownloadItem,
+        mut item: DownloadItem,
         token: CancellationToken,
         dl_limiter: SpeedLimiter,
     ) -> VeloxResult<()> {
+        reopen_short_segments(&mut item.segments);
         let part_path = part_file_path(&item.full_path);
         if let Some(parent) = part_path.parent() {
             std::fs::create_dir_all(parent)?;
+        }
+
+        // Saved progress is meaningless when the part file disappeared:
+        // restart instead of leaving zeros in the final file.
+        if !item.segments.is_empty() && !part_path.exists() {
+            item.segments = build_segments(item.total_size, item.resumable, item.segment_count.max(1));
+            let _ = self.storage.update_progress(&item.id, 0, &item.segments);
         }
 
         if let Some(total) = item
@@ -824,7 +843,13 @@ impl VeloxEngine {
         dl_limiter: SpeedLimiter,
     ) -> VeloxResult<()> {
         let segments_state = Arc::new(Mutex::new(item.segments.clone()));
-        let shared_headers = Arc::new(item.custom_headers.clone());
+        // If the remote file changed since the probe, If-Range makes the server
+        // answer 200 (rejected) instead of appending mismatched bytes.
+        let mut worker_headers = item.custom_headers.clone();
+        if let Some(etag) = &item.etag {
+            worker_headers.insert("If-Range".to_string(), etag.clone());
+        }
+        let shared_headers = Arc::new(worker_headers);
         let mut handles = Vec::new();
 
         for seg in &item.segments {
@@ -1009,7 +1034,7 @@ impl VeloxEngine {
                                 let segs = vec![DownloadSegment {
                                     index: 0,
                                     start_byte: 0,
-                                    end_byte: item.total_size.unwrap_or(downloaded),
+                                    end_byte: item.total_size.unwrap_or(downloaded).saturating_sub(1),
                                     downloaded_bytes: downloaded,
                                     done: false,
                                 }];
@@ -1061,6 +1086,18 @@ impl VeloxEngine {
 }
 
 const MAX_DYNAMIC_SEGMENTS: usize = 64;
+
+/// A segment marked done must hold its whole range. Older versions did not
+/// persist work-stealing splits, which left such segments short in the database;
+/// reopening them downloads the missing range instead of leaving zeros in the file.
+fn reopen_short_segments(segs: &mut [DownloadSegment]) {
+    for seg in segs {
+        let len = seg.end_byte.saturating_sub(seg.start_byte) + 1;
+        if seg.done && seg.downloaded_bytes < len {
+            seg.done = false;
+        }
+    }
+}
 
 /// Attempts to split the undone segment with the largest remaining range in half.
 /// Returns the newly carved upper-half segment for an idle worker to download.
@@ -1217,6 +1254,7 @@ async fn download_segment_with_retry(
             let mut stream = resp.bytes_stream();
             let mut segment_failed = false;
             let mut current_total_len = total_len;
+            let downloaded_before = downloaded;
 
             loop {
                 tokio::select! {
@@ -1255,6 +1293,11 @@ async fn download_segment_with_retry(
                         }
                     }
                 }
+            }
+
+            // Progress was made: the next failure gets a fresh retry budget.
+            if downloaded > downloaded_before {
+                attempt = 0;
             }
 
             if downloaded >= current_total_len {
@@ -1368,5 +1411,70 @@ mod tests {
         for pair in segs.windows(2) {
             assert_eq!(pair[0].end_byte + 1, pair[1].start_byte);
         }
+    }
+
+    #[test]
+    fn stolen_segments_survive_a_reload() {
+        const TOTAL: u64 = 4 * 1024 * 1024;
+        let storage = Storage::in_memory().unwrap();
+        let mut segs = build_segments(Some(TOTAL), true, 2);
+        let item = DownloadItem {
+            id: "steal".into(),
+            url: "http://example.com/file.bin".into(),
+            file_name: "file.bin".into(),
+            save_dir: ".".into(),
+            full_path: "file.bin".into(),
+            category: FileCategory::Other,
+            status: DownloadStatus::Downloading,
+            total_size: Some(TOTAL),
+            downloaded_size: 0,
+            speed_bps: 0,
+            eta_seconds: None,
+            resumable: true,
+            segment_count: 2,
+            segments: segs.clone(),
+            mime_type: None,
+            error_message: None,
+            created_at: "2026-01-01T00:00:00Z".into(),
+            completed_at: None,
+            custom_headers: HashMap::new(),
+            sha256: None,
+            speed_limit_bps: 0,
+            etag: None,
+        };
+        storage.upsert_download(&item).unwrap();
+
+        // First worker finishes and steals half of the second one's range,
+        // then the second worker finishes its shrunk range.
+        segs[0].downloaded_bytes = segs[0].end_byte + 1;
+        segs[0].done = true;
+        let stolen = try_steal_segment(&mut segs).unwrap();
+        segs[1].downloaded_bytes = segs[1].end_byte - segs[1].start_byte + 1;
+        segs[1].done = true;
+
+        let downloaded = segs.iter().map(|s| s.downloaded_bytes).sum();
+        storage.update_progress("steal", downloaded, &segs).unwrap();
+        let loaded = storage.get_download("steal").unwrap().unwrap().segments;
+
+        assert_eq!(loaded.len(), 3);
+        assert_eq!(loaded[1].end_byte + 1, stolen.start_byte);
+        assert_eq!(loaded[2].start_byte, stolen.start_byte);
+        assert_eq!(loaded[2].end_byte, TOTAL - 1);
+        assert!(!loaded[2].done);
+    }
+
+    #[test]
+    fn reopens_done_segments_that_are_short() {
+        let mut segs = build_segments(Some(4 * 1024 * 1024), true, 2);
+        segs[0].downloaded_bytes = segs[0].end_byte + 1;
+        segs[0].done = true;
+        segs[1].downloaded_bytes = 1024;
+        segs[1].done = true;
+
+        reopen_short_segments(&mut segs);
+
+        assert!(segs[0].done);
+        assert!(!segs[1].done);
+        assert_eq!(segs[1].downloaded_bytes, 1024);
     }
 }

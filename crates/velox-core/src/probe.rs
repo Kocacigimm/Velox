@@ -56,6 +56,7 @@ pub async fn probe_url_with_headers(
     let mut resumable = false;
     let mut mime_type: Option<String> = None;
     let mut disposition: Option<String> = None;
+    let mut etag: Option<String> = None;
 
     let mut need_get_fallback = true;
 
@@ -83,6 +84,11 @@ pub async fn probe_url_with_headers(
 
             disposition = headers
                 .get(CONTENT_DISPOSITION)
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.to_string());
+
+            etag = headers
+                .get(reqwest::header::ETAG)
                 .and_then(|v| v.to_str().ok())
                 .map(|s| s.to_string());
 
@@ -147,6 +153,12 @@ pub async fn probe_url_with_headers(
                 .and_then(|v| v.to_str().ok())
                 .map(|s| s.to_string());
         }
+        if etag.is_none() {
+            etag = headers
+                .get(reqwest::header::ETAG)
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.to_string());
+        }
     }
 
     let file_name = extract_filename(disposition.as_deref(), &final_url);
@@ -160,6 +172,7 @@ pub async fn probe_url_with_headers(
         resumable: resumable && total_size.is_some(),
         mime_type,
         category,
+        etag,
     })
 }
 

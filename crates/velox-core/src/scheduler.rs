@@ -29,6 +29,32 @@ pub fn is_in_window(now_min: u32, start_min: u32, stop_min: u32) -> bool {
     }
 }
 
+/// Decides whether the "shutdown when finished" option may trigger.
+/// Returns (saw_active, should_shutdown). Paused or failed downloads block
+/// the shutdown, otherwise a pause (e.g. the scheduler's stop time) would be
+/// mistaken for completion.
+fn shutdown_decision(statuses: &[DownloadStatus], saw_active: bool) -> (bool, bool) {
+    let is_active = |s: &DownloadStatus| {
+        matches!(s, DownloadStatus::Downloading | DownloadStatus::Queued)
+    };
+    let is_unfinished = |s: &DownloadStatus| {
+        matches!(
+            s,
+            DownloadStatus::Downloading
+                | DownloadStatus::Queued
+                | DownloadStatus::Paused
+                | DownloadStatus::Error
+        )
+    };
+    if statuses.iter().any(is_active) {
+        return (true, false);
+    }
+    if saw_active && !statuses.iter().any(is_unfinished) {
+        return (saw_active, true);
+    }
+    (saw_active, false)
+}
+
 pub fn spawn_scheduler(engine: VeloxEngine) {
     tokio::spawn(run_scheduler(engine));
 }
@@ -93,22 +119,17 @@ pub async fn run_scheduler(engine: VeloxEngine) {
             // Shutdown on complete (only after at least one active/queued download was observed)
             if sched.shutdown_on_complete && !shutdown_triggered {
                 if let Ok(items) = engine.list_downloads() {
-                    let active_count = items
-                        .iter()
-                        .filter(|d| {
-                            d.status == DownloadStatus::Downloading
-                                || d.status == DownloadStatus::Queued
-                        })
-                        .count();
-
-                    if active_count > 0 {
-                        saw_active_since_arm = true;
-                    } else if saw_active_since_arm {
+                    let statuses: Vec<DownloadStatus> =
+                        items.iter().map(|d| d.status).collect();
+                    let (next_saw, should_shutdown) =
+                        shutdown_decision(&statuses, saw_active_since_arm);
+                    saw_active_since_arm = next_saw;
+                    if should_shutdown {
                         shutdown_triggered = true;
                         trigger_os_shutdown();
                     }
                 }
-        }
+            }
     }
 }
 
@@ -152,5 +173,20 @@ mod tests {
         assert!(is_in_window(30, 23 * 60, 7 * 60)); // 00:30 in 23:00..07:00
         assert!(is_in_window(23 * 60 + 30, 23 * 60, 7 * 60)); // 23:30 in 23:00..07:00
         assert!(!is_in_window(12 * 60, 23 * 60, 7 * 60)); // 12:00 not in 23:00..07:00
+    }
+
+    #[test]
+    fn shutdown_only_when_everything_completed() {
+        use DownloadStatus::*;
+        // Waiting while something is active.
+        assert_eq!(shutdown_decision(&[Downloading], false), (true, false));
+        assert_eq!(shutdown_decision(&[Downloading], true), (true, false));
+        // All completed -> shut down.
+        assert_eq!(shutdown_decision(&[Completed], true), (true, true));
+        // Paused or failed items must block the shutdown.
+        assert_eq!(shutdown_decision(&[Completed, Paused], true), (true, false));
+        assert_eq!(shutdown_decision(&[Completed, Error], true), (true, false));
+        // Never saw activity -> nothing to do.
+        assert_eq!(shutdown_decision(&[Completed], false), (false, false));
     }
 }

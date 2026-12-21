@@ -1097,12 +1097,19 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                 });
             }
             "quit" => {
+                let handle = app.clone();
                 let state = app.state::<AppState>();
                 let engine = state.engine.clone();
+                let media_tokens = state.media_tokens.clone();
                 tauri::async_runtime::spawn(async move {
+                    // Kill running yt-dlp children instead of leaving them behind.
+                    for (_, (_, token)) in media_tokens.lock().await.drain() {
+                        token.cancel();
+                    }
                     engine.shutdown().await;
+                    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                    handle.exit(0);
                 });
-                app.exit(0);
             }
             _ => {}
         })

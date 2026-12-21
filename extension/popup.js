@@ -31,10 +31,10 @@ sendBtn.addEventListener("click", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url }),
     });
-    msgEl.textContent = res.ok ? "Veloxx'a eklendi!" : "Hata: geçersiz bağlantı.";
+    msgEl.textContent = res.ok ? "Velox'a eklendi!" : "Hata: geçersiz bağlantı.";
     if (res.ok) urlEl.value = "";
   } catch {
-    msgEl.textContent = "Veloxx'a ulaşılamadı.";
+    msgEl.textContent = "Velox'a ulaşılamadı.";
   }
 });
 checkStatus();

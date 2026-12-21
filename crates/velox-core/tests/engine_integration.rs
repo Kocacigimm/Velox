@@ -551,6 +551,36 @@ async fn unique_file_name_when_target_exists() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn same_name_downloads_get_distinct_paths() {
+    // Two downloads with the same name added before either starts must not
+    // resolve to the same target path.
+    let url = spawn_server(ServerConfig::new(payload(64 * 1024))).await;
+    let (engine, dir) = make_engine("collision").await;
+
+    let mut settings = engine.get_settings().await;
+    settings.organize_by_category = false;
+    engine.update_settings(settings).await.unwrap();
+
+    let request = |url: &str| NewDownloadRequest {
+        url: url.to_string(),
+        file_name: Some("setup.exe".to_string()),
+        save_dir: Some(dir.to_string_lossy().to_string()),
+        category: None,
+        segment_count: Some(2),
+        start_immediately: Some(false),
+        custom_headers: None,
+        speed_limit_bps: None,
+    };
+
+    let first = engine.add_download(request(&format!("{}?n=1", url))).await.unwrap();
+    let second = engine.add_download(request(&format!("{}?n=2", url))).await.unwrap();
+
+    assert_ne!(first.full_path, second.full_path);
+    assert_eq!(second.file_name, "setup (1).exe");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn duplicate_url_reuses_existing_entry() {
     let url = spawn_server(ServerConfig::new(payload(64 * 1024))).await;
     let (engine, dir) = make_engine("dup").await;

@@ -13,6 +13,9 @@ const MAX_REQUEST_BYTES: usize = 1024 * 1024;
 struct BridgeAddPayload {
     url: String,
     file_name: Option<String>,
+    /// Extra HTTP headers from the browser extension (Cookie, Referer, ...).
+    #[serde(default)]
+    custom_headers: Option<HashMap<String, String>>,
 }
 
 struct HttpRequest {
@@ -196,7 +199,7 @@ async fn handle_connection(
             category: None,
             segment_count: None,
             start_immediately: Some(true),
-            custom_headers: None,
+            custom_headers: payload.custom_headers,
             speed_limit_bps: None,
         };
 

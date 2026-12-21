@@ -21,6 +21,9 @@ enum HostRequest {
         url: String,
         #[serde(default, rename = "fileName")]
         file_name: Option<String>,
+        /// Extra HTTP headers (Cookie, Referer, ...) from the browser.
+        #[serde(default)]
+        headers: Option<serde_json::Map<String, Value>>,
     },
 }
 
@@ -51,7 +54,7 @@ fn write_message(output: &mut impl Write, value: &Value) -> std::io::Result<()> 
 /// Minimal HTTP/1.1 call against the Velox bridge. Returns (status, body).
 fn http_request(method: &str, path: &str, body: Option<&str>) -> Result<(u16, String), String> {
     let mut stream = TcpStream::connect(BRIDGE_ADDR)
-        .map_err(|e| format!("Veloxx'a bağlanılamadı: {}", e))?;
+        .map_err(|e| format!("Velox'a bağlanılamadı: {}", e))?;
     let body = body.unwrap_or("");
     let request = format!(
         "{method} {path} HTTP/1.1\r\nHost: {BRIDGE_ADDR}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -85,8 +88,16 @@ fn handle_request(raw: &str) -> Value {
                 .unwrap_or(false);
             json!({ "ok": true, "online": online })
         }
-        Ok(HostRequest::Add { url, file_name }) => {
-            let payload = json!({ "url": url, "fileName": file_name });
+        Ok(HostRequest::Add {
+            url,
+            file_name,
+            headers,
+        }) => {
+            let payload = json!({
+                "url": url,
+                "fileName": file_name,
+                "customHeaders": headers,
+            });
             match http_request("POST", "/api/add", Some(&payload.to_string())) {
                 Ok((status, body)) => {
                     let parsed: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
@@ -145,9 +156,14 @@ mod tests {
             serde_json::from_str(r#"{"type":"add","url":"https://x.test/a.zip","fileName":"a.zip"}"#)
                 .unwrap();
         match add {
-            HostRequest::Add { url, file_name } => {
+            HostRequest::Add {
+                url,
+                file_name,
+                headers,
+            } => {
                 assert_eq!(url, "https://x.test/a.zip");
                 assert_eq!(file_name.as_deref(), Some("a.zip"));
+                assert!(headers.is_none());
             }
             _ => panic!("expected add"),
         }

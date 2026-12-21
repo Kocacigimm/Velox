@@ -46,9 +46,14 @@ async function isAppOnline() {
   }
 }
 
-async function sendToVelox(url, fileName) {
+async function sendToVelox(url, fileName, headers) {
   try {
-    const res = await sendNative({ type: "add", url, fileName: fileName || undefined });
+    const res = await sendNative({
+      type: "add",
+      url,
+      fileName: fileName || undefined,
+      headers: headers || undefined,
+    });
     if (res.ok) return true;
   } catch {
     // Native host not installed - fall back to the local HTTP bridge.
@@ -57,12 +62,45 @@ async function sendToVelox(url, fileName) {
     const res = await fetch(`${BRIDGE}/api/add`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, fileName: fileName || undefined }),
+      body: JSON.stringify({
+        url,
+        fileName: fileName || undefined,
+        customHeaders: headers || undefined,
+      }),
     });
     return res.ok;
   } catch {
     return false;
   }
+}
+
+// Cookies of a URL as a single Cookie header value.
+function cookiesFor(url) {
+  return new Promise((resolve) => {
+    try {
+      chrome.cookies.getAll({ url }, (cookies) => {
+        const value = (cookies || []).map((c) => `${c.name}=${c.value}`).join("; ");
+        resolve(value);
+      });
+    } catch {
+      resolve("");
+    }
+  });
+}
+
+// The downloads API returns a full path; keep only the file name.
+function baseName(path) {
+  if (!path) return undefined;
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : undefined;
+}
+
+async function headersFor(url, referrer) {
+  const headers = {};
+  const cookie = await cookiesFor(url);
+  if (cookie) headers.Cookie = cookie;
+  if (referrer) headers.Referer = referrer;
+  return headers;
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
@@ -79,7 +117,8 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
   const url = info.linkUrl || info.srcUrl;
   if (!url || !/^https?:\/\//i.test(url)) return;
   if (!(await isAppOnline())) return;
-  await sendToVelox(url);
+  const headers = await headersFor(url, info.pageUrl);
+  await sendToVelox(url, undefined, headers);
 });
 
 chrome.downloads.onCreated.addListener(async (item) => {
@@ -87,7 +126,10 @@ chrome.downloads.onCreated.addListener(async (item) => {
   if (!url || !/^https?:\/\//i.test(url)) return;
   const { autoCapture } = await storageGet({ autoCapture: true });
   if (!autoCapture || !(await isAppOnline())) return;
-  if (await sendToVelox(url, item.filename || undefined)) {
+  // Forward cookies and the referrer: many hosts serve a login page (HTTP 200)
+  // without them, and the browser download gets cancelled afterwards.
+  const headers = await headersFor(url, item.referrer);
+  if (await sendToVelox(url, baseName(item.filename), headers)) {
     chrome.downloads.cancel(item.id, () => chrome.downloads.erase({ id: item.id }));
   }
 });

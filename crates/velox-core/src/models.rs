@@ -196,6 +196,9 @@ pub struct DownloadItem {
     /// Per-download speed limit in bytes/sec (0 = only the global limit applies).
     #[serde(default)]
     pub speed_limit_bps: u64,
+    /// ETag of the remote file, used with `If-Range` to detect changes on resume.
+    #[serde(default)]
+    pub etag: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -208,6 +211,8 @@ pub struct ProbeResult {
     pub resumable: bool,
     pub mime_type: Option<String>,
     pub category: FileCategory,
+    #[serde(default)]
+    pub etag: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
