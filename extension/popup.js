@@ -15,6 +15,19 @@ async function checkStatus() {
   sendBtn.disabled = !isOnline;
 }
 
+// Cookies of the page the URL belongs to, as a Cookie header value.
+function cookiesFor(url) {
+  return new Promise((resolve) => {
+    try {
+      chrome.cookies.getAll({ url }, (cookies) => {
+        resolve((cookies || []).map((c) => `${c.name}=${c.value}`).join("; "));
+      });
+    } catch {
+      resolve("");
+    }
+  });
+}
+
 chrome.storage.local.get({ autoCapture: true }, (data) => {
   autoEl.checked = Boolean(data.autoCapture);
 });
@@ -26,10 +39,14 @@ sendBtn.addEventListener("click", async () => {
   if (!url) return;
   msgEl.textContent = "Gönderiliyor...";
   try {
+    const cookie = await cookiesFor(url);
     const res = await fetch(`${BRIDGE}/api/add`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url }),
+      body: JSON.stringify({
+        url,
+        customHeaders: cookie ? { Cookie: cookie } : undefined,
+      }),
     });
     msgEl.textContent = res.ok ? "Velox'a eklendi!" : "Hata: geçersiz bağlantı.";
     if (res.ok) urlEl.value = "";

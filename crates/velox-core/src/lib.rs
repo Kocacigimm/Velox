@@ -17,5 +17,5 @@ pub use media::{MediaFormat, MediaInfo, MediaProgressEvent, MediaToolsStatus};
 pub use models::{
     default_data_dir, default_downloads_dir, AppSettings, DownloadItem, DownloadSegment,
     DownloadStats, DownloadStatus, FileCategory, NewDownloadRequest, ProbeResult, ProgressEvent,
-    ScheduleSettings,
+    ScheduleAction, ScheduleSettings,
 };

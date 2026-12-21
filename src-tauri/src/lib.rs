@@ -169,11 +169,14 @@ async fn resume_item(app: &AppHandle, state: &AppState, id: &str) -> Result<(), 
             .rsplit_once('.')
             .map(|(stem, _)| stem.to_string())
             .unwrap_or_else(|| item.file_name.clone());
-        let format_id = if audio_only {
-            "bestaudio/best"
-        } else {
-            "bestvideo+bestaudio/best"
-        };
+        // Keep the quality the user picked before pausing.
+        let format_id = item.format_id.clone().unwrap_or_else(|| {
+            if audio_only {
+                "bestaudio/best".to_string()
+            } else {
+                "bestvideo+bestaudio/best".to_string()
+            }
+        });
         start_media_download(
             app.clone(),
             state.engine.clone(),
@@ -486,6 +489,7 @@ async fn start_media_download(
     format_id: String,
     audio_only: bool,
 ) -> Result<(), String> {
+    let _ = engine.set_format_id(&id, &format_id);
     let (tx, mut rx) =
         tokio::sync::mpsc::unbounded_channel::<velox_core::media::MediaProgressEvent>();
     let token = velox_core::media::new_cancel_token();
@@ -1239,6 +1243,25 @@ pub fn run() {
             tauri::async_runtime::spawn(velox_core::scheduler::run_scheduler(
                 event_engine.clone(),
             ));
+
+            // The scheduler also drives torrent/media downloads through these
+            // actions (the core engine cannot reach those subsystems itself).
+            let schedule_app = app.handle().clone();
+            let mut schedule_rx = event_engine.subscribe_schedule();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    match schedule_rx.recv().await {
+                        Ok(velox_core::ScheduleAction::ResumeAll) => {
+                            let _ = resume_everything(&schedule_app).await;
+                        }
+                        Ok(velox_core::ScheduleAction::PauseAll) => {
+                            let _ = pause_everything(&schedule_app).await;
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                        Err(_) => break,
+                    }
+                }
+            });
             let startup_engine = event_engine.clone();
             let startup_torrent = app.state::<AppState>().torrent.clone();
             let startup_app = app.handle().clone();

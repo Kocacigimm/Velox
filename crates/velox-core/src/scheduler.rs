@@ -1,5 +1,5 @@
 use crate::engine::VeloxEngine;
-use crate::models::DownloadStatus;
+use crate::models::{DownloadStatus, ScheduleAction};
 use chrono::{Local, Timelike};
 use std::process::Command;
 use std::time::Duration;
@@ -88,6 +88,7 @@ pub async fn run_scheduler(engine: VeloxEngine) {
                 if now_min == s && last_start_fired != Some(s) {
                     last_start_fired = Some(s);
                     let _ = engine.resume_all().await;
+                    engine.notify_schedule(ScheduleAction::ResumeAll);
                 } else if now_min != s {
                     last_start_fired = None;
                 }
@@ -98,6 +99,7 @@ pub async fn run_scheduler(engine: VeloxEngine) {
                 if now_min == e && last_stop_fired != Some(e) {
                     last_stop_fired = Some(e);
                     let _ = engine.pause_all().await;
+                    engine.notify_schedule(ScheduleAction::PauseAll);
                 } else if now_min != e {
                     last_stop_fired = None;
                 }

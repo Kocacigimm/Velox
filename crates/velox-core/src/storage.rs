@@ -59,7 +59,8 @@ impl Storage {
                 sha256 TEXT,
                 speed_limit_bps INTEGER NOT NULL DEFAULT 0,
                 queue_position INTEGER NOT NULL DEFAULT 0,
-                etag TEXT
+                etag TEXT,
+                format_id TEXT
             );
 
             CREATE TABLE IF NOT EXISTS segments (
@@ -94,6 +95,7 @@ impl Storage {
             [],
         );
         let _ = conn.execute("ALTER TABLE downloads ADD COLUMN etag TEXT", []);
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN format_id TEXT", []);
         Ok(())
     }
 
@@ -120,8 +122,8 @@ impl Storage {
                 id, url, file_name, save_dir, full_path, category, status,
                 total_size, downloaded_size, resumable, segment_count,
                 mime_type, error_message, created_at, completed_at, custom_headers, sha256,
-                speed_limit_bps, etag
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+                speed_limit_bps, etag, format_id
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
             ON CONFLICT(id) DO UPDATE SET
                 file_name = excluded.file_name,
                 save_dir = excluded.save_dir,
@@ -138,7 +140,8 @@ impl Storage {
                 custom_headers = excluded.custom_headers,
                 sha256 = COALESCE(excluded.sha256, downloads.sha256),
                 speed_limit_bps = excluded.speed_limit_bps,
-                etag = COALESCE(excluded.etag, downloads.etag)
+                etag = COALESCE(excluded.etag, downloads.etag),
+                format_id = COALESCE(excluded.format_id, downloads.format_id)
             "#,
             params![
                 item.id,
@@ -160,6 +163,7 @@ impl Storage {
                 item.sha256,
                 item.speed_limit_bps as i64,
                 item.etag,
+                item.format_id,
             ],
         )?;
 
@@ -226,6 +230,15 @@ impl Storage {
         conn.execute(
             "UPDATE downloads SET speed_limit_bps = ?1 WHERE id = ?2",
             params![limit_bps as i64, id],
+        )?;
+        Ok(())
+    }
+
+    pub fn update_format_id(&self, id: &str, format_id: &str) -> VeloxResult<()> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "UPDATE downloads SET format_id = ?1 WHERE id = ?2",
+            params![format_id, id],
         )?;
         Ok(())
     }
@@ -414,7 +427,7 @@ impl Storage {
             SELECT id, url, file_name, save_dir, full_path, category, status,
                    total_size, downloaded_size, resumable, segment_count,
                    mime_type, error_message, created_at, completed_at,
-                   custom_headers, sha256, speed_limit_bps, etag
+                   custom_headers, sha256, speed_limit_bps, etag, format_id
             FROM downloads WHERE id = ?1
             "#,
         )?;
@@ -442,7 +455,7 @@ impl Storage {
             SELECT id, url, file_name, save_dir, full_path, category, status,
                    total_size, downloaded_size, resumable, segment_count,
                    mime_type, error_message, created_at, completed_at,
-                   custom_headers, sha256, speed_limit_bps, etag
+                   custom_headers, sha256, speed_limit_bps, etag, format_id
             FROM downloads
             WHERE url = ?1 AND status IN ('queued', 'downloading')
             ORDER BY created_at DESC LIMIT 1
@@ -470,7 +483,7 @@ impl Storage {
             SELECT id, url, file_name, save_dir, full_path, category, status,
                    total_size, downloaded_size, resumable, segment_count,
                    mime_type, error_message, created_at, completed_at,
-                   custom_headers, sha256, speed_limit_bps, etag
+                   custom_headers, sha256, speed_limit_bps, etag, format_id
             FROM downloads ORDER BY created_at DESC
             "#,
         )?;
@@ -580,6 +593,7 @@ impl Storage {
             sha256: row.get(16)?,
             speed_limit_bps: row.get::<_, i64>(17)? as u64,
             etag: row.get(18)?,
+            format_id: row.get(19)?,
         })
     }
 }
@@ -613,6 +627,7 @@ mod tests {
             sha256: None,
             speed_limit_bps: 0,
             etag: None,
+            format_id: None,
         }
     }
 

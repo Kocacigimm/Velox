@@ -199,6 +199,9 @@ pub struct DownloadItem {
     /// ETag of the remote file, used with `If-Range` to detect changes on resume.
     #[serde(default)]
     pub etag: Option<String>,
+    /// yt-dlp format id chosen for a media download (kept across pauses).
+    #[serde(default)]
+    pub format_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -304,6 +307,15 @@ pub struct AppSettings {
     /// value (None = no limit).
     #[serde(default)]
     pub torrent_seed_ratio_limit: Option<f64>,
+}
+
+/// Actions emitted by the scheduler so shell layers can apply them to
+/// downloads the core engine does not manage (torrents, media).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScheduleAction {
+    ResumeAll,
+    PauseAll,
 }
 
 /// Aggregate counters for the statistics panel.

@@ -2,7 +2,7 @@ use crate::error::{VeloxError, VeloxResult};
 use crate::limiter::SpeedLimiter;
 use crate::models::{
     AppSettings, DownloadItem, DownloadSegment, DownloadStatus, FileCategory, NewDownloadRequest,
-    ProbeResult, ProgressEvent,
+    ProbeResult, ProgressEvent, ScheduleAction,
 };
 use crate::probe::{apply_custom_headers, probe_url, probe_url_with_headers, sanitize_filename};
 use crate::storage::Storage;
@@ -68,6 +68,7 @@ pub struct VeloxEngine {
     active_tasks: Arc<Mutex<HashMap<String, ActiveTask>>>,
     next_generation: Arc<AtomicU64>,
     events_tx: broadcast::Sender<ProgressEvent>,
+    schedule_tx: broadcast::Sender<ScheduleAction>,
 }
 
 impl VeloxEngine {
@@ -78,6 +79,7 @@ impl VeloxEngine {
         let client = build_http_client(settings.proxy_url.as_deref())?;
 
         let (events_tx, _) = broadcast::channel(256);
+        let (schedule_tx, _) = broadcast::channel(16);
 
         Ok(Self {
             client: Arc::new(RwLock::new(client)),
@@ -87,7 +89,16 @@ impl VeloxEngine {
             active_tasks: Arc::new(Mutex::new(HashMap::new())),
             next_generation: Arc::new(AtomicU64::new(1)),
             events_tx,
+            schedule_tx,
         })
+    }
+
+    pub fn subscribe_schedule(&self) -> broadcast::Receiver<ScheduleAction> {
+        self.schedule_tx.subscribe()
+    }
+
+    pub(crate) fn notify_schedule(&self, action: ScheduleAction) {
+        let _ = self.schedule_tx.send(action);
     }
 
     /// Snapshot of the current HTTP client (cheap: reqwest shares internals).
@@ -265,6 +276,7 @@ impl VeloxEngine {
             sha256: None,
             speed_limit_bps: 0,
             etag: None,
+            format_id: None,
         };
         self.storage.upsert_download(&item)?;
         Ok(item)
@@ -369,6 +381,11 @@ impl VeloxEngine {
             .to_string();
         self.storage.upsert_download(&item)?;
         Ok(Some(item))
+    }
+
+    /// Remembers the yt-dlp format of a media download so a resume keeps it.
+    pub fn set_format_id(&self, id: &str, format_id: &str) -> VeloxResult<()> {
+        self.storage.update_format_id(id, format_id)
     }
 
     pub fn complete_media_download(&self, id: &str, output_path: Option<&str>) -> VeloxResult<Option<DownloadItem>> {
@@ -482,6 +499,7 @@ impl VeloxEngine {
             sha256: None,
             speed_limit_bps: req.speed_limit_bps.unwrap_or(0),
             etag: probe.etag.clone(),
+            format_id: None,
         };
 
         self.storage.upsert_download(&item)?;
@@ -996,6 +1014,52 @@ impl VeloxEngine {
         token: CancellationToken,
         dl_limiter: SpeedLimiter,
     ) -> VeloxResult<()> {
+        let mut attempt: u32 = 0;
+        let downloaded = loop {
+            if token.is_cancelled() {
+                return Err(VeloxError::Cancelled);
+            }
+            match self
+                .stream_attempt(&item, &part_path, &token, &dl_limiter)
+                .await
+            {
+                Ok(downloaded) => break downloaded,
+                Err(VeloxError::Cancelled) => return Err(VeloxError::Cancelled),
+                Err(err) => {
+                    attempt += 1;
+                    // 4xx responses are permanent: retrying cannot help.
+                    let retryable = match &err {
+                        VeloxError::HttpStatus { status, .. } => *status >= 500,
+                        VeloxError::Http(_) | VeloxError::Io(_) => true,
+                        _ => false,
+                    };
+                    if !retryable || attempt > MAX_RETRIES {
+                        return Err(err);
+                    }
+                    // Without range support the only option is a fresh attempt.
+                    backoff_sleep(&token, attempt).await?;
+                }
+            }
+        };
+
+        let segs = vec![DownloadSegment {
+            index: 0,
+            start_byte: 0,
+            end_byte: downloaded.saturating_sub(1),
+            downloaded_bytes: downloaded,
+            done: true,
+        }];
+        let _ = self.storage.update_progress(&item.id, downloaded, &segs);
+        Ok(())
+    }
+
+    async fn stream_attempt(
+        &self,
+        item: &DownloadItem,
+        part_path: &Path,
+        token: &CancellationToken,
+        dl_limiter: &SpeedLimiter,
+    ) -> VeloxResult<u64> {
         let resp = apply_custom_headers(self.http().await.get(&item.url), &item.custom_headers)
             .send()
             .await?;
@@ -1003,11 +1067,11 @@ impl VeloxEngine {
         if !status.is_success() {
             return Err(VeloxError::HttpStatus {
                 status: status.as_u16(),
-                url: item.url,
+                url: item.url.clone(),
             });
         }
 
-        let mut file = std::fs::File::create(&part_path)?;
+        let mut file = std::fs::File::create(part_path)?;
         let mut stream = resp.bytes_stream();
         let mut downloaded: u64 = 0;
         let mut last_bytes: u64 = 0;
@@ -1060,15 +1124,7 @@ impl VeloxEngine {
             }
         }
 
-        let segs = vec![DownloadSegment {
-            index: 0,
-            start_byte: 0,
-            end_byte: downloaded.saturating_sub(1),
-            downloaded_bytes: downloaded,
-            done: true,
-        }];
-        let _ = self.storage.update_progress(&item.id, downloaded, &segs);
-        Ok(())
+        Ok(downloaded)
     }
 
     fn emit_event(&self, item: &DownloadItem, speed_bps: u64, eta_seconds: Option<u64>) {
@@ -1229,11 +1285,10 @@ async fn download_segment_with_retry(
                 }
                 Ok(r) => {
                     attempt += 1;
-                    if attempt > MAX_RETRIES {
-                        return Err(VeloxError::HttpStatus {
-                            status: r.status().as_u16(),
-                            url,
-                        });
+                    let status = r.status().as_u16();
+                    // 4xx responses are permanent: fail fast instead of retrying.
+                    if (400..500).contains(&status) || attempt > MAX_RETRIES {
+                        return Err(VeloxError::HttpStatus { status, url });
                     }
                     backoff_sleep(&token, attempt).await?;
                     continue;
@@ -1441,6 +1496,7 @@ mod tests {
             sha256: None,
             speed_limit_bps: 0,
             etag: None,
+            format_id: None,
         };
         storage.upsert_download(&item).unwrap();
 
