@@ -309,6 +309,11 @@ export const api = {
     return invoke<string>("open_extension_folder");
   },
 
+  async openLogFolder(): Promise<string | null> {
+    if (!isTauriRuntime()) return null;
+    return invoke<string>("open_log_folder");
+  },
+
   async installUpdate(): Promise<void> {
     if (!isTauriRuntime()) return;
     return invoke("install_update");

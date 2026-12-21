@@ -168,6 +168,7 @@ const tr: Dict = {
   "settings.schedule.shutdown": "Tüm indirmeler bitince bilgisayarı kapat",
   "settings.schedule.shutdownHint": "Windows'ta 60 sn geri sayımla başlar (iptal: shutdown /a)",
   "settings.save": "Kaydet",
+  "settings.openLogs": "Günlük klasörünü aç",
   "settings.cancel": "Vazgeç",
   // Add download modal
   "add.title": "Yeni İndirme Ekle",
@@ -399,6 +400,7 @@ const en: Dict = {
   "settings.schedule.shutdown": "Shut down the computer when all downloads finish",
   "settings.schedule.shutdownHint": "On Windows it starts a 60 s countdown (abort: shutdown /a)",
   "settings.save": "Save",
+  "settings.openLogs": "Open log folder",
   "settings.cancel": "Cancel",
   // Add download modal
   "add.title": "Add New Download",
@@ -631,6 +633,7 @@ const de: Dict = {
   "settings.schedule.shutdownHint":
     "Unter Windows startet ein 60-Sekunden-Countdown (Abbruch: shutdown /a)",
   "settings.save": "Speichern",
+  "settings.openLogs": "Protokollordner öffnen",
   "settings.cancel": "Abbrechen",
   "add.title": "Neuen Download hinzufügen",
   "add.urlLabel": "Download-Link (URL)",
@@ -860,6 +863,7 @@ const ru: Dict = {
   "settings.schedule.shutdownHint":
     "В Windows запускается 60-секундный отсчёт (отмена: shutdown /a)",
   "settings.save": "Сохранить",
+  "settings.openLogs": "Открыть папку журналов",
   "settings.cancel": "Отмена",
   "add.title": "Добавить новую загрузку",
   "add.urlLabel": "Ссылка для скачивания (URL)",
@@ -1089,6 +1093,7 @@ const es: Dict = {
   "settings.schedule.shutdownHint":
     "En Windows inicia una cuenta atrás de 60 s (cancelar: shutdown /a)",
   "settings.save": "Guardar",
+  "settings.openLogs": "Abrir carpeta de registros",
   "settings.cancel": "Cancelar",
   "add.title": "Añadir nueva descarga",
   "add.urlLabel": "Enlace de descarga (URL)",
@@ -1296,6 +1301,7 @@ const zh: Dict = {
   "settings.updateCheckFailed": "无法检查更新",
   "settings.updateInstallFailed": "无法安装更新",
   "settings.language": "界面语言",
+  "settings.openLogs": "打开日志文件夹",
   "settings.notifications": "显示通知",
   "settings.extension.title": "浏览器扩展",
   "settings.extension.hint":
@@ -1522,6 +1528,7 @@ const ja: Dict = {
   "settings.updateCheckFailed": "アップデートを確認できませんでした",
   "settings.updateInstallFailed": "アップデートをインストールできませんでした",
   "settings.language": "表示言語",
+  "settings.openLogs": "ログフォルダーを開く",
   "settings.notifications": "通知を表示",
   "settings.extension.title": "ブラウザ拡張機能",
   "settings.extension.hint":
@@ -1769,6 +1776,7 @@ const ko: Dict = {
   "settings.schedule.shutdownHint":
     "Windows에서는 60초 카운트다운이 시작됩니다(취소: shutdown /a)",
   "settings.save": "저장",
+  "settings.openLogs": "로그 폴더 열기",
   "settings.cancel": "취소",
   "add.title": "새 다운로드 추가",
   "add.urlLabel": "다운로드 링크(URL)",

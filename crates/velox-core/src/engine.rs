@@ -504,6 +504,12 @@ impl VeloxEngine {
 
         self.storage.upsert_download(&item)?;
         self.storage.assign_queue_position(&item.id)?;
+        tracing::info!(
+            id = %item.id,
+            url = %item.url,
+            segments = item.segment_count,
+            "download added"
+        );
 
         if req.start_immediately.unwrap_or(true) {
             self.start_or_queue(&item.id).await?;
@@ -755,6 +761,7 @@ impl VeloxEngine {
     async fn finalize_download(&self, id: &str, result: VeloxResult<()>) -> bool {
         match result {
             Ok(()) => {
+                tracing::info!(id, "download completed");
                 let now = Utc::now().to_rfc3339();
                 let _ = self.storage.update_status(
                     id,
@@ -776,6 +783,7 @@ impl VeloxEngine {
                 true
             }
             Err(VeloxError::Cancelled) => {
+                tracing::debug!(id, "download paused");
                 let _ = self.storage.update_status(
                     id,
                     DownloadStatus::Paused,
@@ -789,6 +797,7 @@ impl VeloxEngine {
                 false
             }
             Err(err) => {
+                tracing::warn!(id, error = %err, code = err.code(), "download failed");
                 let code = match &err {
                     VeloxError::HttpStatus { status, .. } => format!("http_status:{}", status),
                     other => other.code().to_string(),

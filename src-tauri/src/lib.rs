@@ -1,5 +1,6 @@
 mod bridge;
 mod ipc_error;
+mod logging;
 mod native_host;
 mod secrets;
 
@@ -608,7 +609,7 @@ async fn start_media_download(
     });
 
     tauri::async_runtime::spawn(async move {
-        let _ = velox_core::media::download_media(
+        if let Err(err) = velox_core::media::download_media(
             id,
             url,
             title,
@@ -620,7 +621,10 @@ async fn start_media_download(
             tx,
             token,
         )
-        .await;
+        .await
+        {
+            tracing::debug!(error = %err, "media download ended");
+        }
     });
 
     Ok(())
@@ -1076,6 +1080,16 @@ fn open_extension_folder(app: AppHandle) -> Result<String, CommandError> {
 }
 
 #[tauri::command]
+fn open_log_folder(app: AppHandle) -> Result<String, CommandError> {
+    let dir = logging::log_dir();
+    std::fs::create_dir_all(&dir)?;
+    app.opener()
+        .open_path(dir.to_string_lossy().to_string(), None::<&str>)
+        .map_err(CommandError::from)?;
+    Ok(dir.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 async fn check_for_updates(app: AppHandle) -> Result<Option<String>, CommandError> {
     use tauri_plugin_updater::UpdaterExt;
     let updater = app.updater().map_err(CommandError::from)?;
@@ -1258,6 +1272,9 @@ fn setup_tray(app: &AppHandle, lang: &str) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    logging::init();
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "Velox starting");
+
     // Used by the installer/uninstaller to register the browser native host.
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|arg| arg == "--register-native-host") {
@@ -1489,6 +1506,7 @@ pub fn run() {
             check_for_updates,
             install_update,
             open_extension_folder,
+            open_log_folder,
             add_torrent,
             get_torrent_files,
             set_torrent_files,

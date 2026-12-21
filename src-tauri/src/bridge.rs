@@ -114,9 +114,14 @@ fn origin_allowed(headers: &HashMap<String, String>) -> bool {
 
 pub fn spawn_bridge(engine: VeloxEngine, app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        let Ok(listener) = TcpListener::bind(BRIDGE_ADDR).await else {
-            return;
+        let listener = match TcpListener::bind(BRIDGE_ADDR).await {
+            Ok(listener) => listener,
+            Err(err) => {
+                tracing::warn!(%err, addr = BRIDGE_ADDR, "local bridge could not bind");
+                return;
+            }
         };
+        tracing::info!(addr = BRIDGE_ADDR, "local bridge listening");
 
         loop {
             let Ok((stream, _)) = listener.accept().await else {

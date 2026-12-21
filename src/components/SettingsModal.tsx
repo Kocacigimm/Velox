@@ -86,6 +86,16 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
     }
   };
 
+  const [logDir, setLogDir] = useState<string | null>(null);
+  const handleOpenLogFolder = async () => {
+    try {
+      const dir = await api.openLogFolder();
+      if (dir) setLogDir(dir);
+    } catch (err) {
+      setLogDir(localizeError(err));
+    }
+  };
+
   const handlePickFolder = async () => {
     const picked = await api.pickFolder(draft.defaultDownloadDir);
     if (picked) setDraft((prev) => ({ ...prev, defaultDownloadDir: picked }));
@@ -610,6 +620,25 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
               {extensionDir && (
                 <p className="mt-1 break-all text-[10px]" style={{ color: "var(--text-muted)" }}>
                   {extensionDir}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={handleOpenLogFolder}
+                className="rounded-lg border px-2.5 py-1 text-[11px] font-medium"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                {t("settings.openLogs")}
+              </button>
+              {logDir && (
+                <p className="mt-1 break-all text-[10px]" style={{ color: "var(--text-muted)" }}>
+                  {logDir}
                 </p>
               )}
             </div>
