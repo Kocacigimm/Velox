@@ -304,6 +304,11 @@ export const api = {
     return invoke<string | null>("check_for_updates");
   },
 
+  async openExtensionFolder(): Promise<string | null> {
+    if (!isTauriRuntime()) return null;
+    return invoke<string>("open_extension_folder");
+  },
+
   async installUpdate(): Promise<void> {
     if (!isTauriRuntime()) return;
     return invoke("install_update");

@@ -37,6 +37,9 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": true,
+    "resources": {
+      "../extension/": "extension/"
+    },
     "windows": {
       "nsis": {
         "languages": [

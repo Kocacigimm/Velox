@@ -37,6 +37,7 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<string | null>(null);
+  const [extensionDir, setExtensionDir] = useState<string | null>(null);
 
   useEffect(() => {
     api.getAutostartEnabled().then(setAutostart).catch(() => {});
@@ -72,6 +73,15 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
       setUpdateStatus(
         `${t("settings.updateInstallFailed")}: ${err instanceof Error ? err.message : String(err)}`,
       );
+    }
+  };
+
+  const handleOpenExtensionFolder = async () => {
+    try {
+      const dir = await api.openExtensionFolder();
+      if (dir) setExtensionDir(dir);
+    } catch (err) {
+      setExtensionDir(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -562,6 +572,44 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
                 >
                   v{availableUpdate} {t("settings.installUpdate")}
                 </button>
+              )}
+            </div>
+
+            <div
+              className="rounded-xl border p-3"
+              style={{ background: "var(--bg-app)", borderColor: "var(--border-subtle)" }}
+            >
+              <div
+                className="mb-1 text-[12px] font-medium"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                {t("settings.extension.title")}
+              </div>
+              <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                {t("settings.extension.hint")}
+              </p>
+              <ul
+                className="mt-1 list-disc space-y-0.5 pl-4 text-[10px]"
+                style={{ color: "var(--text-muted)" }}
+              >
+                <li>{t("settings.extension.chrome")}</li>
+                <li>{t("settings.extension.firefox")}</li>
+              </ul>
+              <button
+                type="button"
+                onClick={handleOpenExtensionFolder}
+                className="mt-2 rounded-lg border px-2.5 py-1 text-[11px] font-medium"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                {t("settings.extension.openFolder")}
+              </button>
+              {extensionDir && (
+                <p className="mt-1 break-all text-[10px]" style={{ color: "var(--text-muted)" }}>
+                  {extensionDir}
+                </p>
               )}
             </div>
           </div>

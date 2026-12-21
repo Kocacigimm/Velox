@@ -133,6 +133,14 @@ const tr: Dict = {
   "settings.updateInstallFailed": "Güncelleme yüklenemedi",
   "settings.language": "Arayüz Dili",
   "settings.notifications": "Bildirimleri göster",
+  "settings.extension.title": "Tarayıcı Eklentisi",
+  "settings.extension.hint":
+    "Eklenti, uygulamanın kurulum klasöründe extension/ altında gelir. Tarayıcının geliştirici modunda bu klasörü yükleyebilirsin.",
+  "settings.extension.chrome":
+    "Chrome / Edge: chrome://extensions → Geliştirici modu → Paketlenmemiş öğe yükle → klasörü seç",
+  "settings.extension.firefox":
+    "Firefox: about:debugging → Geçici Eklenti Yükle → manifest.firefox.json seç",
+  "settings.extension.openFolder": "Eklenti klasörünü aç",
   "stats.title": "İstatistikler",
   "stats.downloadedBytes": "Toplam İndirilen Veri",
   "stats.totalEntries": "Toplam Kayıt",
@@ -339,6 +347,14 @@ const en: Dict = {
   "settings.updateInstallFailed": "Could not install the update",
   "settings.language": "Interface Language",
   "settings.notifications": "Show notifications",
+  "settings.extension.title": "Browser Extension",
+  "settings.extension.hint":
+    "The extension ships with the app under extension/. Load the folder in your browser's developer mode.",
+  "settings.extension.chrome":
+    "Chrome / Edge: chrome://extensions → Developer mode → Load unpacked → select the folder",
+  "settings.extension.firefox":
+    "Firefox: about:debugging → Load Temporary Add-on → pick manifest.firefox.json",
+  "settings.extension.openFolder": "Open extension folder",
   "stats.title": "Statistics",
   "stats.downloadedBytes": "Total Downloaded",
   "stats.totalEntries": "Total Entries",
@@ -545,6 +561,14 @@ const de: Dict = {
   "settings.updateInstallFailed": "Update konnte nicht installiert werden",
   "settings.language": "Oberflächensprache",
   "settings.notifications": "Benachrichtigungen anzeigen",
+  "settings.extension.title": "Browser-Erweiterung",
+  "settings.extension.hint":
+    "Die Erweiterung liegt unter extension/ im Installationsordner der App. Lade den Ordner im Entwicklermodus deines Browsers.",
+  "settings.extension.chrome":
+    "Chrome / Edge: chrome://extensions → Entwicklermodus → Entpackte Erweiterung laden → Ordner auswählen",
+  "settings.extension.firefox":
+    "Firefox: about:debugging → Temporäre Erweiterung laden → manifest.firefox.json auswählen",
+  "settings.extension.openFolder": "Erweiterungsordner öffnen",
   "stats.title": "Statistiken",
   "stats.downloadedBytes": "Insgesamt heruntergeladen",
   "stats.totalEntries": "Einträge gesamt",
@@ -748,6 +772,14 @@ const ru: Dict = {
   "settings.updateInstallFailed": "Не удалось установить обновление",
   "settings.language": "Язык интерфейса",
   "settings.notifications": "Показывать уведомления",
+  "settings.extension.title": "Расширение браузера",
+  "settings.extension.hint":
+    "Расширение находится в папке extension/ установленной программы. Загрузите её в режиме разработчика браузера.",
+  "settings.extension.chrome":
+    "Chrome / Edge: chrome://extensions → Режим разработчика → Загрузить распакованное расширение → выберите папку",
+  "settings.extension.firefox":
+    "Firefox: about:debugging → Загрузить временное дополнение → выберите manifest.firefox.json",
+  "settings.extension.openFolder": "Открыть папку расширения",
   "stats.title": "Статистика",
   "stats.downloadedBytes": "Всего загружено",
   "stats.totalEntries": "Всего записей",
@@ -952,6 +984,14 @@ const es: Dict = {
   "settings.updateInstallFailed": "No se pudo instalar la actualización",
   "settings.language": "Idioma de la interfaz",
   "settings.notifications": "Mostrar notificaciones",
+  "settings.extension.title": "Extensión del navegador",
+  "settings.extension.hint":
+    "La extensión viene con la aplicación en extension/. Cárgala en el modo desarrollador de tu navegador.",
+  "settings.extension.chrome":
+    "Chrome / Edge: chrome://extensions → Modo de desarrollador → Cargar descomprimida → selecciona la carpeta",
+  "settings.extension.firefox":
+    "Firefox: about:debugging → Cargar complemento temporal → elige manifest.firefox.json",
+  "settings.extension.openFolder": "Abrir la carpeta de la extensión",
   "stats.title": "Estadísticas",
   "stats.downloadedBytes": "Total descargado",
   "stats.totalEntries": "Registros totales",
@@ -1155,6 +1195,14 @@ const zh: Dict = {
   "settings.updateInstallFailed": "无法安装更新",
   "settings.language": "界面语言",
   "settings.notifications": "显示通知",
+  "settings.extension.title": "浏览器扩展",
+  "settings.extension.hint":
+    "扩展随应用安装在 extension/ 目录中。在浏览器开发者模式下加载该文件夹。",
+  "settings.extension.chrome":
+    "Chrome / Edge：chrome://extensions → 开发者模式 → 加载已解压的扩展程序 → 选择文件夹",
+  "settings.extension.firefox":
+    "Firefox：about:debugging → 临时载入附加组件 → 选择 manifest.firefox.json",
+  "settings.extension.openFolder": "打开扩展文件夹",
   "stats.title": "统计",
   "stats.downloadedBytes": "累计下载",
   "stats.totalEntries": "记录总数",
@@ -1356,6 +1404,14 @@ const ja: Dict = {
   "settings.updateInstallFailed": "アップデートをインストールできませんでした",
   "settings.language": "表示言語",
   "settings.notifications": "通知を表示",
+  "settings.extension.title": "ブラウザ拡張機能",
+  "settings.extension.hint":
+    "拡張機能はアプリのインストール先の extension/ に含まれています。ブラウザの開発者モードでフォルダーを読み込んでください。",
+  "settings.extension.chrome":
+    "Chrome / Edge: chrome://extensions → デベロッパーモード → パッケージ化されていない拡張機能を読み込む → フォルダーを選択",
+  "settings.extension.firefox":
+    "Firefox: about:debugging → 一時的なアドオンを読み込む → manifest.firefox.json を選択",
+  "settings.extension.openFolder": "拡張機能フォルダーを開く",
   "stats.title": "統計",
   "stats.downloadedBytes": "累計ダウンロード",
   "stats.totalEntries": "合計エントリ",
@@ -1558,6 +1614,14 @@ const ko: Dict = {
   "settings.updateInstallFailed": "업데이트를 설치할 수 없습니다",
   "settings.language": "인터페이스 언어",
   "settings.notifications": "알림 표시",
+  "settings.extension.title": "브라우저 확장 프로그램",
+  "settings.extension.hint":
+    "확장 프로그램은 앱 설치 폴더의 extension/ 에 포함되어 있습니다. 브라우저 개발자 모드에서 폴더를 불러오세요.",
+  "settings.extension.chrome":
+    "Chrome / Edge: chrome://extensions → 개발자 모드 → 압축해제된 확장 프로그램 로드 → 폴더 선택",
+  "settings.extension.firefox":
+    "Firefox: about:debugging → 임시 부가기능 로드 → manifest.firefox.json 선택",
+  "settings.extension.openFolder": "확장 프로그램 폴더 열기",
   "stats.title": "통계",
   "stats.downloadedBytes": "총 다운로드",
   "stats.totalEntries": "전체 항목",

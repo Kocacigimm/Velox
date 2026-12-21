@@ -7,6 +7,15 @@ Uygulamayla iki yoldan haberleşir:
 1. **Native messaging** (önerilen): `velox-native-host` yürütülebilir dosyası tarayıcı tarafından başlatılır ve `com.velox.downloadmanager` adıyla kayıtlıdır. CORS/port sorunlarından etkilenmez.
 2. **Yerel HTTP köprüsü** (`127.0.0.1:41920`): native host kurulu değilse otomatik olarak bu yol kullanılır.
 
+## Release paketi ile kurulum
+
+Her sürümün GitHub release sayfasında iki paket bulunur:
+
+- `velox-extension-chrome.zip` (Chrome / Edge / Brave / Opera)
+- `velox-extension-firefox.zip` (Firefox)
+
+Paketi indir, bir klasöre çıkar ve aşağıdaki gibi yükle. Uygulama içinden **Ayarlar → Tarayıcı Eklentisi → Eklenti klasörünü aç** düğmesi de kurulum klasöründeki eklenti dosyalarını açar.
+
 ## Kurulum (Chrome / Edge / Brave)
 
 1. `chrome://extensions` (Edge'de `edge://extensions`) adresini aç.

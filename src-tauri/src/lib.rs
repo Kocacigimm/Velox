@@ -1040,6 +1040,28 @@ async fn validate_debrid_key(
 }
 
 #[tauri::command]
+fn open_extension_folder(app: AppHandle) -> Result<String, String> {
+    // Bundled with the installer as a resource; in development fall back to
+    // the repository folder.
+    let resource_dir = app
+        .path()
+        .resource_dir()
+        .map_err(|e| e.to_string())?
+        .join("extension");
+    let dir = if resource_dir.exists() {
+        resource_dir
+    } else {
+        std::env::current_dir()
+            .map_err(|e| e.to_string())?
+            .join("extension")
+    };
+    app.opener()
+        .open_path(dir.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|e| e.to_string())?;
+    Ok(dir.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 async fn check_for_updates(app: AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_updater::UpdaterExt;
     let updater = app.updater().map_err(|e| e.to_string())?;
@@ -1408,6 +1430,7 @@ pub fn run() {
             set_autostart_enabled,
             check_for_updates,
             install_update,
+            open_extension_folder,
             add_torrent,
             get_torrent_files,
             set_torrent_files,

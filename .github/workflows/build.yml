@@ -56,3 +56,23 @@ jobs:
           releaseName: "Velox v__VERSION__"
           releaseDraft: true
           args: ${{ matrix.args }}
+
+      # The browser extension cannot be installed silently, so ship it as a
+      # release asset next to the installers (the app also bundles the folder).
+      - name: Package and upload browser extension
+        if: matrix.platform == 'ubuntu-22.04' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rm -rf /tmp/ext-chrome /tmp/ext-firefox
+          mkdir -p /tmp/ext-chrome /tmp/ext-firefox
+          cp -r extension/. /tmp/ext-chrome/
+          cp -r extension/. /tmp/ext-firefox/
+          rm -f /tmp/ext-chrome/manifest.firefox.json
+          cp /tmp/ext-firefox/manifest.firefox.json /tmp/ext-firefox/manifest.json
+          (cd /tmp/ext-chrome && zip -r "$GITHUB_WORKSPACE/velox-extension-chrome.zip" .)
+          (cd /tmp/ext-firefox && zip -r "$GITHUB_WORKSPACE/velox-extension-firefox.zip" .)
+          gh release upload "$GITHUB_REF_NAME" \
+            "$GITHUB_WORKSPACE/velox-extension-chrome.zip" \
+            "$GITHUB_WORKSPACE/velox-extension-firefox.zip" \
+            --clobber
