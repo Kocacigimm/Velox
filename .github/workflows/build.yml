@@ -6,6 +6,10 @@ on:
       - "v*"
   workflow_dispatch:
 
+# tauri-action creates the GitHub release with this token.
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
