@@ -18,12 +18,11 @@ jobs:
     name: Core tests & clippy (velox-core)
     runs-on: ubuntu-latest
     steps:
-      # actions/checkout cannot fetch SHA-256 object format repositories yet
-      # (actions/checkout#1843), so clone the triggering ref manually.
+      # actions/checkout cannot fetch SHA-256 object format repositories
+      # (actions/checkout#1843). Cloning lets git auto-detect the object format.
       - name: Checkout
         run: |
-          git init .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git clone --depth 1 "https://github.com/${{ github.repository }}.git" .
           git fetch --depth 1 origin "${{ github.ref }}"
           git checkout --detach FETCH_HEAD
 
@@ -51,8 +50,7 @@ jobs:
     steps:
       - name: Checkout
         run: |
-          git init .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git clone --depth 1 "https://github.com/${{ github.repository }}.git" .
           git fetch --depth 1 origin "${{ github.ref }}"
           git checkout --detach FETCH_HEAD
 
@@ -77,8 +75,7 @@ jobs:
     steps:
       - name: Checkout
         run: |
-          git init .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git clone --depth 1 "https://github.com/${{ github.repository }}.git" .
           git fetch --depth 1 origin "${{ github.ref }}"
           git checkout --detach FETCH_HEAD
 
