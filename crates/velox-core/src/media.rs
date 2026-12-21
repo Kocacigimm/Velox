@@ -124,7 +124,7 @@ pub async fn probe_media(url: &str, proxy: Option<&str>) -> VeloxResult<MediaInf
         .output()
         .await
         .map_err(|e| {
-            VeloxError::InvalidState(format!(
+            VeloxError::invalid_state("media_tool_missing", format!(
                 "yt-dlp bulunamadı veya çalıştırılamadı: {}",
                 e
             ))
@@ -132,14 +132,14 @@ pub async fn probe_media(url: &str, proxy: Option<&str>) -> VeloxResult<MediaInf
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(VeloxError::InvalidState(format!(
+        return Err(VeloxError::invalid_state("media_probe_failed", format!(
             "Medya bilgisi alınamadı: {}",
             stderr.trim()
         )));
     }
 
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|e| {
-        VeloxError::InvalidState(format!("yt-dlp JSON çıktısı çözülemedi: {}", e))
+        VeloxError::invalid_state("media_json_failed", format!("yt-dlp JSON çıktısı çözülemedi: {}", e))
     })?;
 
     let title = json
@@ -247,7 +247,7 @@ pub async fn probe_playlist(url: &str, proxy: Option<&str>) -> VeloxResult<Playl
         .output()
         .await
         .map_err(|e| {
-            VeloxError::InvalidState(format!(
+            VeloxError::invalid_state("media_tool_missing", format!(
                 "yt-dlp bulunamadı veya çalıştırılamadı: {}",
                 e
             ))
@@ -255,14 +255,14 @@ pub async fn probe_playlist(url: &str, proxy: Option<&str>) -> VeloxResult<Playl
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(VeloxError::InvalidState(format!(
+        return Err(VeloxError::invalid_state("media_playlist_failed", format!(
             "Oynatma listesi alınamadı: {}",
             stderr.trim()
         )));
     }
 
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|e| {
-        VeloxError::InvalidState(format!("yt-dlp JSON çıktısı çözülemedi: {}", e))
+        VeloxError::invalid_state("media_json_failed", format!("yt-dlp JSON çıktısı çözülemedi: {}", e))
     })?;
 
     let title = json
@@ -464,7 +464,7 @@ pub async fn download_media(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| VeloxError::InvalidState(format!("yt-dlp başlatılamadı: {}", e)))?;
+        .map_err(|e| VeloxError::invalid_state("media_tool_missing", format!("yt-dlp başlatılamadı: {}", e)))?;
 
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
@@ -581,7 +581,7 @@ pub async fn download_media(
             total_bytes: None,
             speed_bps: None,
         });
-        Err(VeloxError::InvalidState(msg))
+        Err(VeloxError::invalid_state("media_download_failed", msg))
     }
 }
 

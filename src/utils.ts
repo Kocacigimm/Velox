@@ -91,8 +91,19 @@ function translateCode(code: string): string | null {
   const [base, detail] = code.split(":");
   const key = `error.${base}`;
   const translated = t(key);
-  if (translated === key) return null;
-  return detail ? `${translated} (HTTP ${detail})` : translated;
+  if (translated !== key) {
+    return detail ? `${translated} (HTTP ${detail})` : translated;
+  }
+  // Provider-specific codes fall back to their category translation.
+  const group =
+    base.startsWith("torrent") || base === "no_files_selected"
+      ? "torrent"
+      : base.startsWith("media")
+        ? "media"
+        : base.startsWith("debrid")
+          ? "debrid"
+          : null;
+  return group ? t(`error.${group}`) : null;
 }
 
 /// Localizes an error coming from the backend, falling back to its raw message.

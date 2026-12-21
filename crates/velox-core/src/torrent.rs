@@ -93,7 +93,7 @@ impl TorrentManager {
                 };
                 let session =
                     Session::new_with_opts(dir, opts).await.map_err(|e| {
-                        VeloxError::InvalidState(format!(
+                        VeloxError::invalid_state("torrent_session_error", format!(
                             "Torrent oturumu başlatılamadı: {}",
                             e
                         ))
@@ -106,7 +106,7 @@ impl TorrentManager {
 
     fn ready_session(&self) -> VeloxResult<Arc<Session>> {
         self.session.get().cloned().ok_or_else(|| {
-            VeloxError::InvalidState("Torrent oturumu henüz başlatılmadı.".to_string())
+            VeloxError::invalid_state("torrent_session_missing", "Torrent oturumu henüz başlatılmadı.".to_string())
         })
     }
 
@@ -124,7 +124,7 @@ impl TorrentManager {
         session
             .pause(&handle)
             .await
-            .map_err(|e| VeloxError::InvalidState(format!("Torrent duraklatılamadı: {}", e)))
+            .map_err(|e| VeloxError::invalid_state("torrent_pause_failed", format!("Torrent duraklatılamadı: {}", e)))
     }
 
     pub async fn resume_torrent(&self, id: &str) -> VeloxResult<()> {
@@ -137,7 +137,7 @@ impl TorrentManager {
         session
             .unpause(&handle)
             .await
-            .map_err(|e| VeloxError::InvalidState(format!("Torrent devam ettirilemedi: {}", e)))
+            .map_err(|e| VeloxError::invalid_state("torrent_resume_failed", format!("Torrent devam ettirilemedi: {}", e)))
     }
 
     pub async fn delete_torrent(&self, id: &str, delete_files: bool) -> VeloxResult<()> {        let entry = self.entries.lock().await.remove(id);
@@ -149,7 +149,7 @@ impl TorrentManager {
         session
             .delete(librqbit::api::TorrentIdOrHash::Id(entry.handle.id()), delete_files)
             .await
-            .map_err(|e| VeloxError::InvalidState(format!("Torrent silinemedi: {}", e)))
+            .map_err(|e| VeloxError::invalid_state("torrent_delete_failed", format!("Torrent silinemedi: {}", e)))
     }
 
     async fn handle_of(&self, id: &str) -> VeloxResult<Arc<ManagedTorrent>> {
@@ -186,7 +186,7 @@ impl TorrentManager {
     /// Changes which files of a torrent are downloaded.
     pub async fn set_torrent_files(&self, id: &str, files: Vec<usize>) -> VeloxResult<()> {
         if files.is_empty() {
-            return Err(VeloxError::InvalidState(
+            return Err(VeloxError::invalid_state("no_files_selected", 
                 "En az bir dosya seçilmelidir.".to_string(),
             ));
         }
@@ -197,7 +197,7 @@ impl TorrentManager {
             .update_only_files(&handle, &selection)
             .await
             .map_err(|e| {
-                VeloxError::InvalidState(format!("Dosya seçimi güncellenemedi: {}", e))
+                VeloxError::invalid_state("torrent_files_failed", format!("Dosya seçimi güncellenemedi: {}", e))
             })
     }
 
@@ -262,7 +262,7 @@ impl TorrentManager {
             AddTorrent::from_url(trimmed.clone())
         } else {
             AddTorrent::from_local_filename(&trimmed).map_err(|e| {
-                VeloxError::InvalidState(format!(".torrent dosyası okunamadı: {}", e))
+                VeloxError::invalid_state("torrent_file_invalid", format!(".torrent dosyası okunamadı: {}", e))
             })?
         };
 
@@ -275,11 +275,11 @@ impl TorrentManager {
         let response = session
             .add_torrent(add_req, Some(opts))
             .await
-            .map_err(|e| VeloxError::InvalidState(format!("Torrent eklenemedi: {}", e)))?;
+            .map_err(|e| VeloxError::invalid_state("torrent_add_failed", format!("Torrent eklenemedi: {}", e)))?;
 
         let handle = response
             .into_handle()
-            .ok_or_else(|| VeloxError::InvalidState("Torrent handle alınamadı".into()))?;
+            .ok_or_else(|| VeloxError::invalid_state("torrent_handle_missing", "Torrent handle alınamadı"))?;
 
         let stop = CancellationToken::new();
         self.entries.lock().await.insert(

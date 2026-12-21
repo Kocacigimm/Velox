@@ -35,7 +35,7 @@ fn build_http_client(proxy_url: Option<&str>) -> VeloxResult<Client> {
         .redirect(reqwest::redirect::Policy::limited(10));
     if let Some(proxy) = proxy_url.map(str::trim).filter(|p| !p.is_empty()) {
         let proxy = reqwest::Proxy::all(proxy).map_err(|e| {
-            VeloxError::InvalidState(format!("Geçersiz proxy adresi: {}", e))
+            VeloxError::invalid_state("invalid_proxy", format!("Geçersiz proxy adresi: {}", e))
         })?;
         builder = builder.proxy(proxy);
     }
@@ -125,7 +125,7 @@ impl VeloxEngine {
         .filter(|k| !k.trim().is_empty())
         .map(|k| k.trim().to_string())
         .ok_or_else(|| {
-            VeloxError::InvalidState(format!(
+            VeloxError::invalid_state("debrid_key_missing", format!(
                 "{} API anahtarı ayarlarda tanımlı değil.",
                 provider.label()
             ))
@@ -1283,7 +1283,7 @@ async fn download_segment_with_retry(
                 // Range header and writing its body at our offset corrupts the file.
                 Ok(r) if r.status().as_u16() == 206 => r,
                 Ok(r) if r.status().is_success() => {
-                    return Err(VeloxError::InvalidState(format!(
+                    return Err(VeloxError::invalid_state("range_unsupported", format!(
                         "Sunucu aralık (Range) isteklerini desteklemiyor (HTTP {}).",
                         r.status().as_u16()
                     )));
@@ -1383,7 +1383,7 @@ async fn download_segment_with_retry(
             if segment_failed || downloaded < current_total_len {
                 attempt += 1;
                 if attempt > MAX_RETRIES {
-                    return Err(VeloxError::InvalidState(format!(
+                    return Err(VeloxError::invalid_state("segment_incomplete", format!(
                         "Segment {} ended prematurely after {} retries",
                         seg_idx, MAX_RETRIES
                     )));

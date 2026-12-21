@@ -23,8 +23,11 @@ pub enum VeloxError {
     #[error("Download cancelled")]
     Cancelled,
 
-    #[error("Invalid state: {0}")]
-    InvalidState(String),
+    #[error("{message}")]
+    InvalidState {
+        code: &'static str,
+        message: String,
+    },
 
     #[error("Task join error: {0}")]
     Join(String),
@@ -33,6 +36,14 @@ pub enum VeloxError {
 pub type VeloxResult<T> = Result<T, VeloxError>;
 
 impl VeloxError {
+    /// Creates an invalid-state error with a stable, localizable code.
+    pub fn invalid_state(code: &'static str, message: impl Into<String>) -> Self {
+        Self::InvalidState {
+            code,
+            message: message.into(),
+        }
+    }
+
     /// Stable machine-readable code, used by the UI to localize messages.
     pub fn code(&self) -> &'static str {
         match self {
@@ -43,7 +54,7 @@ impl VeloxError {
             Self::Database(_) => "database",
             Self::NotFound(_) => "not_found",
             Self::Cancelled => "cancelled",
-            Self::InvalidState(_) => "invalid_state",
+            Self::InvalidState { code, .. } => code,
             Self::Join(_) => "join",
         }
     }
@@ -66,7 +77,7 @@ mod tests {
             ),
             (VeloxError::NotFound("x".into()), "not_found"),
             (VeloxError::Cancelled, "cancelled"),
-            (VeloxError::InvalidState("x".into()), "invalid_state"),
+            (VeloxError::invalid_state("custom_code", "x"), "custom_code"),
         ];
         for (err, expected) in cases {
             assert_eq!(err.code(), expected);

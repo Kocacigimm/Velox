@@ -121,7 +121,10 @@ async fn resume_item(app: &AppHandle, state: &AppState, id: &str) -> Result<(), 
     if is_debrid_id(id) {
         // The AllDebrid server-side magnet keeps running; the poll loop was
         // only stopped locally. Re-adding is required to track it again.
-        return Err("AllDebrid magneti yeniden başlatılamaz; magneti yeniden ekleyin.".into());
+        return Err(CommandError::new(
+            "debrid_resume_unsupported",
+            "AllDebrid magneti yeniden başlatılamaz; magneti yeniden ekleyin.",
+        ));
     }
     if is_torrent_id(id) {
         if state.torrent.has_torrent(id).await {
@@ -144,7 +147,7 @@ async fn resume_item(app: &AppHandle, state: &AppState, id: &str) -> Result<(), 
             .engine
             .get_download(id)
             .map_err(CommandError::from)?
-            .ok_or_else(|| "İndirme bulunamadı".to_string())?;
+            .ok_or_else(|| CommandError::new("not_found", "İndirme bulunamadı"))?;
         let base_dir = std::path::Path::new(&item.save_dir)
             .parent()
             .map(|p| p.to_string_lossy().to_string())
@@ -165,7 +168,7 @@ async fn resume_item(app: &AppHandle, state: &AppState, id: &str) -> Result<(), 
             .engine
             .get_download(id)
             .map_err(CommandError::from)?
-            .ok_or_else(|| "İndirme bulunamadı".to_string())?;
+            .ok_or_else(|| CommandError::new("not_found", "İndirme bulunamadı"))?;
         let audio_only = item.category == FileCategory::Audio;
         let title = item
             .file_name
@@ -404,7 +407,10 @@ async fn set_download_speed_limit(
     limit_bps: u64,
 ) -> Result<(), CommandError> {
     if is_torrent_id(&id) || is_debrid_id(&id) {
-        return Err("Hız limiti bu indirme türü için desteklenmiyor.".into());
+        return Err(CommandError::new(
+            "speed_limit_unsupported",
+            "Hız limiti bu indirme türü için desteklenmiyor.",
+        ));
     }
     state
         .engine
@@ -977,7 +983,10 @@ async fn add_magnet_debrid(
 ) -> Result<String, CommandError> {
     let trimmed = magnet.trim().to_string();
     if !trimmed.to_ascii_lowercase().starts_with("magnet:") {
-        return Err("Debrid akışı yalnızca magnet bağlantılarını destekler.".into());
+        return Err(CommandError::new(
+            "magnet_required",
+            "Debrid akışı yalnızca magnet bağlantılarını destekler.",
+        ));
     }
 
     let ticket = state

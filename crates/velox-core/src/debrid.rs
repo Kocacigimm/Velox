@@ -75,7 +75,7 @@ pub struct MagnetFile {
 }
 
 fn provider_error(provider: DebridProvider, message: impl std::fmt::Display) -> VeloxError {
-    VeloxError::InvalidState(format!("{} hatası: {}", provider.label(), message))
+    VeloxError::invalid_state("debrid_error", format!("{} hatası: {}", provider.label(), message))
 }
 
 // ===========================================================================
