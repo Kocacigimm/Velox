@@ -105,7 +105,7 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
       <div
-        className="w-full max-w-md rounded-2xl border p-5 shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl border p-5 shadow-2xl"
         style={{ background: "var(--bg-elevated)", borderColor: "var(--border-strong)" }}
       >
         <div className="mb-4 flex items-center justify-between">
@@ -151,7 +151,7 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
         </div>
 
         {tab === "general" ? (
-          <div className="space-y-4 text-[13px]">
+          <div className="min-h-0 space-y-4 overflow-y-auto pr-1 text-[13px]">
             <div>
               <label
                 className="mb-1 block text-[11px] font-medium"
@@ -566,7 +566,7 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
             </div>
           </div>
         ) : (
-          <div className="space-y-4 text-[13px]">
+          <div className="min-h-0 space-y-4 overflow-y-auto pr-1 text-[13px]">
             <label className="flex cursor-pointer items-center justify-between">
               <span className="text-[12px] font-medium" style={{ color: "var(--text-primary)" }}>
                 {t("settings.schedule.enable")}

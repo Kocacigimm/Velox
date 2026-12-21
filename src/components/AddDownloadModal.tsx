@@ -121,7 +121,7 @@ export function AddDownloadModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
       <div
-        className="w-full max-w-lg rounded-2xl border p-5 shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border p-5 shadow-2xl"
         style={{ background: "var(--bg-elevated)", borderColor: "var(--border-strong)" }}
       >
         <div className="mb-4 flex items-center justify-between">
@@ -136,7 +136,7 @@ export function AddDownloadModal({
           </button>
         </div>
 
-        <div className="space-y-3.5">
+        <div className="min-h-0 space-y-3.5 overflow-y-auto pr-1">
           <div>
             <label className="mb-1 block text-[11px] font-medium" style={{ color: "var(--text-secondary)" }}>
               {t("add.urlLabel")}

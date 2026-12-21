@@ -317,9 +317,11 @@ async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String>
 
 #[tauri::command]
 async fn update_settings(
+    app: AppHandle,
     state: State<'_, AppState>,
     mut settings: AppSettings,
 ) -> Result<AppSettings, String> {
+    let previous_language = state.engine.get_settings().await.language;
     // Prefer the OS keychain; fall back to the settings database when the
     // platform has no usable keychain backend.
     let mut stored_in_keychain: Vec<(&str, DebridProvider, String)> = Vec::new();
@@ -351,6 +353,10 @@ async fn update_settings(
         if let Some(field) = debrid_field(&mut saved, account) {
             *field = Some(key);
         }
+    }
+    if saved.language != previous_language {
+        let _ = app.remove_tray_by_id(TRAY_ID);
+        let _ = setup_tray(&app, &saved.language);
     }
     Ok(saved)
 }
@@ -1071,14 +1077,56 @@ fn set_autostart_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
     }
 }
 
-fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "Show Velox", true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause_all", "Pause All", true, None::<&str>)?;
-    let resume = MenuItem::with_id(app, "resume_all", "Resume All", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+/// Tray menu labels. The tray lives in Rust, so it keeps its own small
+/// dictionary; unknown languages fall back to English.
+fn tray_text(lang: &str, key: &str) -> &'static str {
+    match (lang, key) {
+        ("tr", "show") => "Velox'u Göster",
+        ("tr", "pause") => "Tümünü Duraklat",
+        ("tr", "resume") => "Tümünü Başlat",
+        ("tr", "quit") => "Çıkış",
+        ("de", "show") => "Velox anzeigen",
+        ("de", "pause") => "Alle pausieren",
+        ("de", "resume") => "Alle starten",
+        ("de", "quit") => "Beenden",
+        ("ru", "show") => "Показать Velox",
+        ("ru", "pause") => "Приостановить все",
+        ("ru", "resume") => "Запустить все",
+        ("ru", "quit") => "Выход",
+        ("es", "show") => "Mostrar Velox",
+        ("es", "pause") => "Pausar todo",
+        ("es", "resume") => "Reanudar todo",
+        ("es", "quit") => "Salir",
+        ("zh", "show") => "显示 Velox",
+        ("zh", "pause") => "全部暂停",
+        ("zh", "resume") => "全部继续",
+        ("zh", "quit") => "退出",
+        ("ja", "show") => "Velox を表示",
+        ("ja", "pause") => "すべて一時停止",
+        ("ja", "resume") => "すべて再開",
+        ("ja", "quit") => "終了",
+        ("ko", "show") => "Velox 표시",
+        ("ko", "pause") => "모두 일시 중지",
+        ("ko", "resume") => "모두 시작",
+        ("ko", "quit") => "종료",
+        (_, "show") => "Show Velox",
+        (_, "pause") => "Pause All",
+        (_, "resume") => "Resume All",
+        _ => "Quit",
+    }
+}
+
+const TRAY_ID: &str = "main-tray";
+
+fn setup_tray(app: &AppHandle, lang: &str) -> tauri::Result<()> {
+    let show = MenuItem::with_id(app, "show", tray_text(lang, "show"), true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause_all", tray_text(lang, "pause"), true, None::<&str>)?;
+    let resume =
+        MenuItem::with_id(app, "resume_all", tray_text(lang, "resume"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", tray_text(lang, "quit"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &pause, &resume, &quit])?;
 
-    let mut builder = TrayIconBuilder::new()
+    let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&menu)
         .tooltip("Velox Download Manager")
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -1239,7 +1287,12 @@ pub fn run() {
                     }
                 }
             });
-            let _ = setup_tray(app);
+            let tray_app = app.handle().clone();
+            let tray_engine = event_engine.clone();
+            tauri::async_runtime::spawn(async move {
+                let lang = tray_engine.get_settings().await.language;
+                let _ = setup_tray(&tray_app, &lang);
+            });
             tauri::async_runtime::spawn(velox_core::scheduler::run_scheduler(
                 event_engine.clone(),
             ));
