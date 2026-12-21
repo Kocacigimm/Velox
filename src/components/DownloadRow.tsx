@@ -21,6 +21,7 @@ import {
   formatBytes,
   formatEta,
   formatSpeed,
+  localizeStoredError,
   progressPercent,
   statusLabel,
 } from "../utils";
@@ -178,7 +179,7 @@ export function DownloadRow({
             )}
             {item.status === "error" && item.errorMessage && (
               <span className="max-w-60 truncate text-red-400">
-                {item.errorMessage}
+                {localizeStoredError(item.errorMessage)}
               </span>
             )}
           </div>

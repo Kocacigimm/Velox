@@ -789,7 +789,12 @@ impl VeloxEngine {
                 false
             }
             Err(err) => {
-                let msg = err.to_string();
+                let code = match &err {
+                    VeloxError::HttpStatus { status, .. } => format!("http_status:{}", status),
+                    other => other.code().to_string(),
+                };
+                // The code prefix lets the UI localize the message later.
+                let msg = format!("[{}] {}", code, err);
                 let _ = self.storage.update_status(
                     id,
                     DownloadStatus::Error,

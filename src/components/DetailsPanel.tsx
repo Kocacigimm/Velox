@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, Copy, Loader2, ShieldCheck } from "lucide-react";
 import { api } from "../services/api";
 import { t } from "../i18n";
+import { localizeError } from "../utils";
 import type { DownloadItem } from "../types";
 import { formatBytes, formatSpeed } from "../utils";
 
@@ -59,7 +60,7 @@ export function DetailsPanel({
       const hash = await api.verifySha256(item.id);
       onSha256Computed(item.id, hash);
     } catch (err) {
-      setVerifyError(err instanceof Error ? err.message : String(err));
+      setVerifyError(localizeError(err));
     } finally {
       setVerifying(false);
     }
@@ -84,7 +85,7 @@ export function DetailsPanel({
       await api.setDownloadSpeedLimit(item.id, bps);
       onSpeedLimitChanged(item.id, bps);
     } catch (err) {
-      setLimitError(err instanceof Error ? err.message : String(err));
+      setLimitError(localizeError(err));
     } finally {
       setApplyingLimit(false);
     }

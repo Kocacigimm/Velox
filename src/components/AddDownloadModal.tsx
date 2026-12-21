@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, FolderOpen, Loader2, Search, X, Zap } from "lucide-react";
 import { api } from "../services/api";
 import { t } from "../i18n";
+import { localizeError } from "../utils";
 import type { FileCategory, NewDownloadRequest, ProbeResult } from "../types";
 import { categoryLabel, debridProviderLabel, formatBytes } from "../utils";
 
@@ -58,7 +59,7 @@ export function AddDownloadModal({
       setFileName(result.fileName);
       setCategory(result.category);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(localizeError(err));
     } finally {
       setProbing(false);
     }
@@ -73,7 +74,7 @@ export function AddDownloadModal({
       setUrl(unlocked.link);
       setProbe(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(localizeError(err));
     } finally {
       setUnlocking(false);
     }
@@ -112,7 +113,7 @@ export function AddDownloadModal({
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(localizeError(err));
     } finally {
       setSubmitting(false);
     }

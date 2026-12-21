@@ -182,6 +182,12 @@ export interface DownloadStats {
   downloadedBytes: number;
 }
 
+/// Structured error returned by the backend commands.
+export interface IpcError {
+  code: string;
+  message: string;
+}
+
 export interface MediaProgressEvent {
   id: string;
   title: string;

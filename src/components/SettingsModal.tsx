@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Clock, FolderOpen, Settings, X } from "lucide-react";
 import { api } from "../services/api";
 import { LANGUAGES, t } from "../i18n";
+import { localizeError } from "../utils";
 import type { AppSettings } from "../types";
 
 interface SettingsModalProps {
@@ -57,7 +58,7 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
       }
     } catch (err) {
       setUpdateStatus(
-        `${t("settings.updateCheckFailed")}: ${err instanceof Error ? err.message : String(err)}`,
+        `${t("settings.updateCheckFailed")}: ${localizeError(err)}`,
       );
     } finally {
       setCheckingUpdate(false);
@@ -71,7 +72,7 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
       setUpdateStatus(t("settings.updateInstalled"));
     } catch (err) {
       setUpdateStatus(
-        `${t("settings.updateInstallFailed")}: ${err instanceof Error ? err.message : String(err)}`,
+        `${t("settings.updateInstallFailed")}: ${localizeError(err)}`,
       );
     }
   };
@@ -81,7 +82,7 @@ export function SettingsModal({ settings, onClose, onSave }: SettingsModalProps)
       const dir = await api.openExtensionFolder();
       if (dir) setExtensionDir(dir);
     } catch (err) {
-      setExtensionDir(err instanceof Error ? err.message : String(err));
+      setExtensionDir(localizeError(err));
     }
   };
 

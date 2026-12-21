@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatEta, formatSpeed, progressPercent } from "./utils";
+import { setLocale } from "./i18n";
+import {
+  formatBytes,
+  formatEta,
+  formatSpeed,
+  localizeError,
+  localizeStoredError,
+  progressPercent,
+} from "./utils";
 
 describe("formatBytes", () => {
   it("formats common sizes", () => {
@@ -42,5 +50,43 @@ describe("progressPercent", () => {
     expect(progressPercent(200, 100)).toBe(100);
     expect(progressPercent(10, null)).toBe(0);
     expect(progressPercent(10, 0)).toBe(0);
+  });
+});
+
+describe("localizeError", () => {
+  it("translates known backend codes", () => {
+    setLocale("en");
+    expect(localizeError({ code: "http_status:404", message: "raw" })).toContain("HTTP 404");
+    expect(localizeError({ code: "cancelled", message: "raw" })).toBe("Cancelled");
+    setLocale("tr");
+    expect(localizeError({ code: "cancelled", message: "raw" })).toBe("İptal edildi");
+  });
+
+  it("falls back to the raw message for unknown codes", () => {
+    setLocale("tr");
+    expect(
+      localizeError({ code: "app", message: "Hız limiti bu indirme türü için desteklenmiyor." }),
+    ).toBe("Hız limiti bu indirme türü için desteklenmiyor.");
+  });
+
+  it("handles plain errors and strings", () => {
+    expect(localizeError(new Error("boom"))).toBe("boom");
+    expect(localizeError("plain")).toBe("plain");
+  });
+});
+
+describe("localizeStoredError", () => {
+  it("localizes persisted messages with a code prefix", () => {
+    setLocale("en");
+    expect(localizeStoredError("[http_status:500] Unexpected HTTP status 500")).toContain(
+      "HTTP 500",
+    );
+    expect(localizeStoredError("[cancelled] Download cancelled")).toBe("Cancelled");
+  });
+
+  it("keeps legacy messages without a prefix", () => {
+    setLocale("tr");
+    expect(localizeStoredError("eski türkçe mesaj")).toBe("eski türkçe mesaj");
+    expect(localizeStoredError(null)).toBe("");
   });
 });

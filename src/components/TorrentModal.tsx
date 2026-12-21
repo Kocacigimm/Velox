@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { FolderOpen, Magnet, X, Zap } from "lucide-react";
 import { api } from "../services/api";
 import { t } from "../i18n";
+import { localizeError } from "../utils";
 import { formatBytes, formatSpeed, debridProviderLabel } from "../utils";
 import type { TorrentFile, TorrentProgressEvent } from "../types";
 
@@ -57,7 +58,7 @@ export function TorrentModal({
       await api.addTorrent(trimmed, defaultDir);
       setSource("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(localizeError(err));
     } finally {
       setSubmitting(false);
     }
@@ -72,7 +73,7 @@ export function TorrentModal({
       await api.addMagnetDebrid(trimmed, defaultDir);
       setSource("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(localizeError(err));
     } finally {
       setSubmitting(false);
     }
@@ -89,7 +90,7 @@ export function TorrentModal({
         await api.pauseDownload(t.id);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(localizeError(err));
     }
   };
 
@@ -105,7 +106,7 @@ export function TorrentModal({
         [id]: new Set(files.filter((f) => f.included).map((f) => f.index)),
       }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(localizeError(err));
     }
   };
 
@@ -123,7 +124,7 @@ export function TorrentModal({
     try {
       await api.setTorrentFiles(id, Array.from(selectedFiles[id] ?? []));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(localizeError(err));
     }
   };
 

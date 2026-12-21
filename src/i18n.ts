@@ -5,6 +5,16 @@
 type Dict = Record<string, string>;
 
 const tr: Dict = {
+  "error.invalid_url": "Geçersiz bağlantı",
+  "error.http": "Ağ hatası",
+  "error.http_status": "Sunucu beklenmeyen bir yanıt döndürdü",
+  "error.io": "Dosya okuma/yazma hatası",
+  "error.database": "Veritabanı hatası",
+  "error.not_found": "İndirme bulunamadı",
+  "error.cancelled": "İptal edildi",
+  "error.invalid_state": "İşlem tamamlanamadı",
+  "error.join": "Görev hatası",
+  "error.updater": "Güncelleme hatası",
   // Sidebar
   "sidebar.status": "Durum",
   "sidebar.categories": "Kategoriler",
@@ -230,6 +240,16 @@ const tr: Dict = {
 };
 
 const en: Dict = {
+  "error.invalid_url": "Invalid link",
+  "error.http": "Network error",
+  "error.http_status": "The server returned an unexpected response",
+  "error.io": "File read/write error",
+  "error.database": "Database error",
+  "error.not_found": "Download not found",
+  "error.cancelled": "Cancelled",
+  "error.invalid_state": "The operation could not be completed",
+  "error.join": "Task error",
+  "error.updater": "Updater error",
   "sidebar.status": "Status",
   "sidebar.categories": "Categories",
   "sidebar.all": "All Downloads",
@@ -444,6 +464,16 @@ const en: Dict = {
 };
 
 const de: Dict = {
+  "error.invalid_url": "Ungültiger Link",
+  "error.http": "Netzwerkfehler",
+  "error.http_status": "Der Server hat unerwartet geantwortet",
+  "error.io": "Datei-Lese-/Schreibfehler",
+  "error.database": "Datenbankfehler",
+  "error.not_found": "Download nicht gefunden",
+  "error.cancelled": "Abgebrochen",
+  "error.invalid_state": "Der Vorgang konnte nicht abgeschlossen werden",
+  "error.join": "Task-Fehler",
+  "error.updater": "Updater-Fehler",
   "sidebar.status": "Status",
   "sidebar.categories": "Kategorien",
   "sidebar.all": "Alle Downloads",
@@ -655,6 +685,16 @@ const de: Dict = {
 };
 
 const ru: Dict = {
+  "error.invalid_url": "Неверная ссылка",
+  "error.http": "Сетевая ошибка",
+  "error.http_status": "Сервер вернул неожиданный ответ",
+  "error.io": "Ошибка чтения/записи файла",
+  "error.database": "Ошибка базы данных",
+  "error.not_found": "Загрузка не найдена",
+  "error.cancelled": "Отменено",
+  "error.invalid_state": "Не удалось выполнить операцию",
+  "error.join": "Ошибка задачи",
+  "error.updater": "Ошибка обновления",
   "sidebar.status": "Статус",
   "sidebar.categories": "Категории",
   "sidebar.all": "Все загрузки",
@@ -867,6 +907,16 @@ const ru: Dict = {
 };
 
 const es: Dict = {
+  "error.invalid_url": "Enlace no válido",
+  "error.http": "Error de red",
+  "error.http_status": "El servidor devolvió una respuesta inesperada",
+  "error.io": "Error de lectura/escritura de archivo",
+  "error.database": "Error de base de datos",
+  "error.not_found": "Descarga no encontrada",
+  "error.cancelled": "Cancelado",
+  "error.invalid_state": "No se pudo completar la operación",
+  "error.join": "Error de tarea",
+  "error.updater": "Error del actualizador",
   "sidebar.status": "Estado",
   "sidebar.categories": "Categorías",
   "sidebar.all": "Todas las descargas",
@@ -1079,6 +1129,16 @@ const es: Dict = {
 };
 
 const zh: Dict = {
+  "error.invalid_url": "无效链接",
+  "error.http": "网络错误",
+  "error.http_status": "服务器返回了意外的响应",
+  "error.io": "文件读/写错误",
+  "error.database": "数据库错误",
+  "error.not_found": "未找到下载",
+  "error.cancelled": "已取消",
+  "error.invalid_state": "操作未能完成",
+  "error.join": "任务错误",
+  "error.updater": "更新程序错误",
   "sidebar.status": "状态",
   "sidebar.categories": "分类",
   "sidebar.all": "全部下载",
@@ -1287,6 +1347,16 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  "error.invalid_url": "無効なリンク",
+  "error.http": "ネットワークエラー",
+  "error.http_status": "サーバーが予期しない応答を返しました",
+  "error.io": "ファイルの読み書きエラー",
+  "error.database": "データベースエラー",
+  "error.not_found": "ダウンロードが見つかりません",
+  "error.cancelled": "キャンセルされました",
+  "error.invalid_state": "操作を完了できませんでした",
+  "error.join": "タスクエラー",
+  "error.updater": "アップデーターエラー",
   "sidebar.status": "ステータス",
   "sidebar.categories": "カテゴリ",
   "sidebar.all": "すべてのダウンロード",
@@ -1498,6 +1568,16 @@ const ja: Dict = {
 };
 
 const ko: Dict = {
+  "error.invalid_url": "잘못된 링크",
+  "error.http": "네트워크 오류",
+  "error.http_status": "서버가 예상치 못한 응답을 반환했습니다",
+  "error.io": "파일 읽기/쓰기 오류",
+  "error.database": "데이터베이스 오류",
+  "error.not_found": "다운로드를 찾을 수 없습니다",
+  "error.cancelled": "취소됨",
+  "error.invalid_state": "작업을 완료할 수 없습니다",
+  "error.join": "작업 오류",
+  "error.updater": "업데이트 오류",
   "sidebar.status": "상태",
   "sidebar.categories": "카테고리",
   "sidebar.all": "모든 다운로드",

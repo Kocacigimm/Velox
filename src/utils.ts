@@ -1,4 +1,4 @@
-import type { DownloadStatus, FileCategory } from "./types";
+import type { DownloadStatus, FileCategory, IpcError } from "./types";
 import { t } from "./i18n";
 
 export function formatBytes(bytes: number | null | undefined): string {
@@ -74,4 +74,37 @@ export function debridProviderLabel(provider: string | undefined): string {
     default:
       return "AllDebrid";
   }
+}
+
+function toIpcError(err: unknown): IpcError {
+  if (err && typeof err === "object" && "code" in err && "message" in err) {
+    const candidate = err as { code?: unknown; message?: unknown };
+    if (typeof candidate.code === "string" && typeof candidate.message === "string") {
+      return { code: candidate.code, message: candidate.message };
+    }
+  }
+  if (err instanceof Error) return { code: "app", message: err.message };
+  return { code: "app", message: String(err) };
+}
+
+function translateCode(code: string): string | null {
+  const [base, detail] = code.split(":");
+  const key = `error.${base}`;
+  const translated = t(key);
+  if (translated === key) return null;
+  return detail ? `${translated} (HTTP ${detail})` : translated;
+}
+
+/// Localizes an error coming from the backend, falling back to its raw message.
+export function localizeError(err: unknown): string {
+  const { code, message } = toIpcError(err);
+  return translateCode(code) ?? message;
+}
+
+/// Localizes a persisted error message of the form "[code] message".
+export function localizeStoredError(message: string | null): string {
+  if (!message) return "";
+  const match = /^\[([a-z0-9_]+(?::\d+)?)\]\s*([\s\S]*)$/.exec(message);
+  if (!match) return message;
+  return translateCode(match[1]) ?? match[2];
 }

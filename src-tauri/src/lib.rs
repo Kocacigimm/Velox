@@ -1,4 +1,5 @@
 mod bridge;
+mod ipc_error;
 mod native_host;
 mod secrets;
 
@@ -13,6 +14,7 @@ use tauri::{
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Mutex as AsyncMutex;
 use tokio_util::sync::CancellationToken;
+use ipc_error::CommandError;
 use velox_core::debrid::DebridProvider;
 use velox_core::torrent::{TorrentManager, TorrentProgressEvent};
 use velox_core::{
@@ -63,35 +65,35 @@ struct AppState {
 }
 
 #[tauri::command]
-async fn probe_url(state: State<'_, AppState>, url: String) -> Result<ProbeResult, String> {
-    state.engine.probe(&url).await.map_err(|e| e.to_string())
+async fn probe_url(state: State<'_, AppState>, url: String) -> Result<ProbeResult, CommandError> {
+    state.engine.probe(&url).await.map_err(CommandError::from)
 }
 
 #[tauri::command]
 async fn add_download(
     state: State<'_, AppState>,
     request: NewDownloadRequest,
-) -> Result<DownloadItem, String> {
+) -> Result<DownloadItem, CommandError> {
     state
         .engine
         .add_download(request)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
-fn list_downloads(state: State<'_, AppState>) -> Result<Vec<DownloadItem>, String> {
-    state.engine.list_downloads().map_err(|e| e.to_string())
+fn list_downloads(state: State<'_, AppState>) -> Result<Vec<DownloadItem>, CommandError> {
+    state.engine.list_downloads().map_err(CommandError::from)
 }
 
 /// Pauses/cancels any kind of download: HTTP, torrent or media.
-async fn pause_item(state: &AppState, id: &str) -> Result<(), String> {
+async fn pause_item(state: &AppState, id: &str) -> Result<(), CommandError> {
     if is_torrent_id(id) {
         state
             .torrent
             .pause_torrent(id)
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(CommandError::from)?;
         let item = state.engine.get_download(id).ok().flatten();
         let (downloaded, total) = item
             .map(|i| (i.downloaded_size, i.total_size))
@@ -99,7 +101,7 @@ async fn pause_item(state: &AppState, id: &str) -> Result<(), String> {
         state
             .engine
             .update_external_progress(id, downloaded, total, 0, None, DownloadStatus::Paused, None)
-            .map_err(|e| e.to_string())?;
+            .map_err(CommandError::from)?;
         return Ok(());
     }
     if is_media_id(id) {
@@ -111,11 +113,11 @@ async fn pause_item(state: &AppState, id: &str) -> Result<(), String> {
         .engine
         .pause_download(id)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 /// Resumes any kind of download: HTTP, torrent or media.
-async fn resume_item(app: &AppHandle, state: &AppState, id: &str) -> Result<(), String> {
+async fn resume_item(app: &AppHandle, state: &AppState, id: &str) -> Result<(), CommandError> {
     if is_debrid_id(id) {
         // The AllDebrid server-side magnet keeps running; the poll loop was
         // only stopped locally. Re-adding is required to track it again.
@@ -127,7 +129,7 @@ async fn resume_item(app: &AppHandle, state: &AppState, id: &str) -> Result<(), 
                 .torrent
                 .resume_torrent(id)
                 .await
-                .map_err(|e| e.to_string())?;
+                .map_err(CommandError::from)?;
             let item = state.engine.get_download(id).ok().flatten();
             let (downloaded, total) = item
                 .map(|i| (i.downloaded_size, i.total_size))
@@ -135,13 +137,13 @@ async fn resume_item(app: &AppHandle, state: &AppState, id: &str) -> Result<(), 
             state
                 .engine
                 .update_external_progress(id, downloaded, total, 0, None, DownloadStatus::Downloading, None)
-                .map_err(|e| e.to_string())?;
+                .map_err(CommandError::from)?;
             return Ok(());
         }
         let item = state
             .engine
             .get_download(id)
-            .map_err(|e| e.to_string())?
+            .map_err(CommandError::from)?
             .ok_or_else(|| "İndirme bulunamadı".to_string())?;
         let base_dir = std::path::Path::new(&item.save_dir)
             .parent()
@@ -162,7 +164,7 @@ async fn resume_item(app: &AppHandle, state: &AppState, id: &str) -> Result<(), 
         let item = state
             .engine
             .get_download(id)
-            .map_err(|e| e.to_string())?
+            .map_err(CommandError::from)?
             .ok_or_else(|| "İndirme bulunamadı".to_string())?;
         let audio_only = item.category == FileCategory::Audio;
         let title = item
@@ -193,18 +195,18 @@ async fn resume_item(app: &AppHandle, state: &AppState, id: &str) -> Result<(), 
         state
             .engine
             .update_external_progress(id, item.downloaded_size, item.total_size, 0, None, DownloadStatus::Downloading, None)
-            .map_err(|e| e.to_string())?;
+            .map_err(CommandError::from)?;
         return Ok(());
     }
     state
         .engine
         .resume_download(id)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
-async fn pause_download(state: State<'_, AppState>, id: String) -> Result<(), String> {
+async fn pause_download(state: State<'_, AppState>, id: String) -> Result<(), CommandError> {
     pause_item(&state, &id).await
 }
 
@@ -213,18 +215,18 @@ async fn resume_download(
     app: AppHandle,
     state: State<'_, AppState>,
     id: String,
-) -> Result<(), String> {
+) -> Result<(), CommandError> {
     resume_item(&app, &state, &id).await
 }
 
 /// Pauses every kind of download (HTTP, torrent, media).
-async fn pause_everything(app: &AppHandle) -> Result<(), String> {
+async fn pause_everything(app: &AppHandle) -> Result<(), CommandError> {
     let state = app.state::<AppState>();
-    state.engine.pause_all().await.map_err(|e| e.to_string())?;
+    state.engine.pause_all().await.map_err(CommandError::from)?;
     let torrent_ids: Vec<String> = state
         .engine
         .list_downloads()
-        .map_err(|e| e.to_string())?
+        .map_err(CommandError::from)?
         .into_iter()
         .filter(|i| i.status == DownloadStatus::Downloading && is_torrent_id(&i.id))
         .map(|i| i.id)
@@ -240,9 +242,9 @@ async fn pause_everything(app: &AppHandle) -> Result<(), String> {
 }
 
 /// Resumes every paused/queued/failed download.
-async fn resume_everything(app: &AppHandle) -> Result<(), String> {
+async fn resume_everything(app: &AppHandle) -> Result<(), CommandError> {
     let state = app.state::<AppState>();
-    let items = state.engine.list_downloads().map_err(|e| e.to_string())?;
+    let items = state.engine.list_downloads().map_err(CommandError::from)?;
     for item in items {
         if matches!(
             item.status,
@@ -255,12 +257,12 @@ async fn resume_everything(app: &AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn pause_all(app: AppHandle) -> Result<(), String> {
+async fn pause_all(app: AppHandle) -> Result<(), CommandError> {
     pause_everything(&app).await
 }
 
 #[tauri::command]
-async fn resume_all(app: AppHandle) -> Result<(), String> {
+async fn resume_all(app: AppHandle) -> Result<(), CommandError> {
     resume_everything(&app).await
 }
 
@@ -269,18 +271,18 @@ async fn remove_download(
     state: State<'_, AppState>,
     id: String,
     delete_file: bool,
-) -> Result<(), String> {
+) -> Result<(), CommandError> {
     if is_torrent_id(&id) {
         state
             .torrent
             .delete_torrent(&id, delete_file)
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(CommandError::from)?;
         return state
             .engine
             .remove_download(&id, false)
             .await
-            .map_err(|e| e.to_string());
+            .map_err(CommandError::from);
     }
     if is_media_id(&id) {
         if let Some((_, token)) = state.media_tokens.lock().await.remove(&id) {
@@ -291,16 +293,16 @@ async fn remove_download(
         .engine
         .remove_download(&id, delete_file)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
-fn is_first_run(state: State<'_, AppState>) -> Result<bool, String> {
-    state.engine.is_first_run().map_err(|e| e.to_string())
+fn is_first_run(state: State<'_, AppState>) -> Result<bool, CommandError> {
+    state.engine.is_first_run().map_err(CommandError::from)
 }
 
 #[tauri::command]
-async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String> {
+async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, CommandError> {
     let mut settings = state.engine.get_settings().await;
     for (account, _) in DEBRID_ACCOUNTS {
         if let Some(field) = debrid_field(&mut settings, account) {
@@ -321,7 +323,7 @@ async fn update_settings(
     app: AppHandle,
     state: State<'_, AppState>,
     mut settings: AppSettings,
-) -> Result<AppSettings, String> {
+) -> Result<AppSettings, CommandError> {
     let previous_language = state.engine.get_settings().await.language;
     // Prefer the OS keychain; fall back to the settings database when the
     // platform has no usable keychain backend.
@@ -345,7 +347,7 @@ async fn update_settings(
         .engine
         .update_settings(settings)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(CommandError::from)?;
     for (account, provider, key) in stored_in_keychain {
         state
             .engine
@@ -369,11 +371,11 @@ async fn move_queue_item(
     state: State<'_, AppState>,
     id: String,
     direction: i32,
-) -> Result<bool, String> {
+) -> Result<bool, CommandError> {
     state
         .engine
         .move_queued(&id, direction)
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
@@ -381,18 +383,18 @@ async fn reorder_queue_item(
     state: State<'_, AppState>,
     id: String,
     target_id: String,
-) -> Result<bool, String> {
+) -> Result<bool, CommandError> {
     state
         .engine
         .reorder_queued(&id, &target_id)
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
 fn get_download_stats(
     state: State<'_, AppState>,
-) -> Result<velox_core::DownloadStats, String> {
-    state.engine.stats().map_err(|e| e.to_string())
+) -> Result<velox_core::DownloadStats, CommandError> {
+    state.engine.stats().map_err(CommandError::from)
 }
 
 #[tauri::command]
@@ -400,7 +402,7 @@ async fn set_download_speed_limit(
     state: State<'_, AppState>,
     id: String,
     limit_bps: u64,
-) -> Result<(), String> {
+) -> Result<(), CommandError> {
     if is_torrent_id(&id) || is_debrid_id(&id) {
         return Err("Hız limiti bu indirme türü için desteklenmiyor.".into());
     }
@@ -408,7 +410,7 @@ async fn set_download_speed_limit(
         .engine
         .set_speed_limit(&id, limit_bps)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
@@ -417,30 +419,30 @@ fn get_default_download_dir() -> String {
 }
 
 #[tauri::command]
-fn open_file(app: AppHandle, path: String) -> Result<(), String> {
+fn open_file(app: AppHandle, path: String) -> Result<(), CommandError> {
     app.opener()
         .open_path(path, None::<&str>)
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
-fn reveal_in_folder(app: AppHandle, path: String) -> Result<(), String> {
+fn reveal_in_folder(app: AppHandle, path: String) -> Result<(), CommandError> {
     app.opener()
         .reveal_item_in_dir(path)
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
-async fn verify_sha256(state: State<'_, AppState>, id: String) -> Result<String, String> {
+async fn verify_sha256(state: State<'_, AppState>, id: String) -> Result<String, CommandError> {
     state
         .engine
         .verify_sha256(&id)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
-fn set_mini_mode(app: AppHandle, mini: bool) -> Result<(), String> {
+fn set_mini_mode(app: AppHandle, mini: bool) -> Result<(), CommandError> {
     if let Some(win) = app.get_webview_window("main") {
         if mini {
             let _ = win.set_min_size(Some(tauri::LogicalSize::new(260.0, 96.0)));
@@ -465,22 +467,22 @@ async fn check_media_tools() -> velox_core::MediaToolsStatus {
 async fn probe_media(
     state: State<'_, AppState>,
     url: String,
-) -> Result<velox_core::MediaInfo, String> {
+) -> Result<velox_core::MediaInfo, CommandError> {
     let proxy = state.engine.get_settings().await.proxy_url;
     velox_core::media::probe_media(&url, proxy.as_deref())
         .await
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
 async fn probe_playlist(
     state: State<'_, AppState>,
     url: String,
-) -> Result<velox_core::media::PlaylistInfo, String> {
+) -> Result<velox_core::media::PlaylistInfo, CommandError> {
     let proxy = state.engine.get_settings().await.proxy_url;
     velox_core::media::probe_playlist(&url, proxy.as_deref())
         .await
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 /// Runs a yt-dlp download, forwards progress to the UI and keeps the shared
@@ -497,7 +499,7 @@ async fn start_media_download(
     save_dir: String,
     format_id: String,
     audio_only: bool,
-) -> Result<(), String> {
+) -> Result<(), CommandError> {
     let _ = engine.set_format_id(&id, &format_id);
     let (tx, mut rx) =
         tokio::sync::mpsc::unbounded_channel::<velox_core::media::MediaProgressEvent>();
@@ -627,7 +629,7 @@ async fn download_media(
     save_dir: String,
     format_id: String,
     audio_only: bool,
-) -> Result<String, String> {
+) -> Result<String, CommandError> {
     let settings = state.engine.get_settings().await;
     let base_dir = if save_dir.trim().is_empty() {
         std::path::PathBuf::from(&settings.default_download_dir)
@@ -769,7 +771,7 @@ async fn start_torrent(
     id: String,
     source: String,
     save_dir: String,
-) -> Result<(), String> {
+) -> Result<(), CommandError> {
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<TorrentProgressEvent>();
     spawn_torrent_event_forwarder(app, engine, Some(torrent.clone()), rx);
 
@@ -777,7 +779,7 @@ async fn start_torrent(
         .add_torrent(id, source, save_dir, tx)
         .await
         .map(|_| ())
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 /// Downloads a magnet server-side through a debrid service and enqueues the
@@ -790,7 +792,7 @@ async fn start_debrid_magnet(
     magnet: String,
     ticket_id: String,
     save_dir: String,
-) -> Result<(), String> {
+) -> Result<(), CommandError> {
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<TorrentProgressEvent>();
     spawn_torrent_event_forwarder(app, engine.clone(), None, rx);
 
@@ -898,12 +900,12 @@ async fn start_debrid_magnet(
 async fn get_torrent_files(
     state: State<'_, AppState>,
     id: String,
-) -> Result<Vec<velox_core::torrent::TorrentFile>, String> {
+) -> Result<Vec<velox_core::torrent::TorrentFile>, CommandError> {
     state
         .torrent
         .torrent_files(&id)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
@@ -911,12 +913,12 @@ async fn set_torrent_files(
     state: State<'_, AppState>,
     id: String,
     files: Vec<usize>,
-) -> Result<(), String> {
+) -> Result<(), CommandError> {
     state
         .torrent
         .set_torrent_files(&id, files)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
@@ -925,7 +927,7 @@ async fn add_torrent(
     state: State<'_, AppState>,
     source: String,
     save_dir: String,
-) -> Result<String, String> {
+) -> Result<String, CommandError> {
     let id = format!("{}{}", TORRENT_ID_PREFIX, uuid::Uuid::new_v4());
     let base_dir = if save_dir.trim().is_empty() {
         default_downloads_dir()
@@ -972,7 +974,7 @@ async fn add_magnet_debrid(
     state: State<'_, AppState>,
     magnet: String,
     save_dir: String,
-) -> Result<String, String> {
+) -> Result<String, CommandError> {
     let trimmed = magnet.trim().to_string();
     if !trimmed.to_ascii_lowercase().starts_with("magnet:") {
         return Err("Debrid akışı yalnızca magnet bağlantılarını destekler.".into());
@@ -982,7 +984,7 @@ async fn add_magnet_debrid(
         .engine
         .debrid_upload_magnet(&trimmed)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(CommandError::from)?;
 
     let id = format!("{}{}", DEBRID_ID_PREFIX, uuid::Uuid::new_v4());
     let base_dir = if save_dir.trim().is_empty() {
@@ -1021,12 +1023,12 @@ async fn add_magnet_debrid(
 async fn unlock_debrid_link(
     state: State<'_, AppState>,
     url: String,
-) -> Result<velox_core::debrid::UnlockedLink, String> {
+) -> Result<velox_core::debrid::UnlockedLink, CommandError> {
     state
         .engine
         .unlock_debrid_link(&url)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
@@ -1034,71 +1036,71 @@ async fn validate_debrid_key(
     state: State<'_, AppState>,
     provider: DebridProvider,
     key: String,
-) -> Result<velox_core::debrid::UserInfo, String> {
+) -> Result<velox_core::debrid::UserInfo, CommandError> {
     state
         .engine
         .validate_debrid_key(provider, &key)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(CommandError::from)
 }
 
 #[tauri::command]
-fn open_extension_folder(app: AppHandle) -> Result<String, String> {
+fn open_extension_folder(app: AppHandle) -> Result<String, CommandError> {
     // Bundled with the installer as a resource; in development fall back to
     // the repository folder.
     let resource_dir = app
         .path()
         .resource_dir()
-        .map_err(|e| e.to_string())?
+        .map_err(CommandError::from)?
         .join("extension");
     let dir = if resource_dir.exists() {
         resource_dir
     } else {
         std::env::current_dir()
-            .map_err(|e| e.to_string())?
+            .map_err(CommandError::from)?
             .join("extension")
     };
     app.opener()
         .open_path(dir.to_string_lossy().to_string(), None::<&str>)
-        .map_err(|e| e.to_string())?;
+        .map_err(CommandError::from)?;
     Ok(dir.to_string_lossy().to_string())
 }
 
 #[tauri::command]
-async fn check_for_updates(app: AppHandle) -> Result<Option<String>, String> {
+async fn check_for_updates(app: AppHandle) -> Result<Option<String>, CommandError> {
     use tauri_plugin_updater::UpdaterExt;
-    let updater = app.updater().map_err(|e| e.to_string())?;
-    let update = updater.check().await.map_err(|e| e.to_string())?;
+    let updater = app.updater().map_err(CommandError::from)?;
+    let update = updater.check().await.map_err(CommandError::from)?;
     Ok(update.map(|u| u.version.clone()))
 }
 
 #[tauri::command]
-async fn install_update(app: AppHandle) -> Result<(), String> {
+async fn install_update(app: AppHandle) -> Result<(), CommandError> {
     use tauri_plugin_updater::UpdaterExt;
-    let updater = app.updater().map_err(|e| e.to_string())?;
-    if let Some(update) = updater.check().await.map_err(|e| e.to_string())? {
+    let updater = app.updater().map_err(CommandError::from)?;
+    if let Some(update) = updater.check().await.map_err(CommandError::from)? {
         update
             .download_and_install(|_, _| {}, || {})
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(CommandError::from)?;
     }
     Ok(())
 }
 
 #[tauri::command]
-fn get_autostart_enabled(app: AppHandle) -> Result<bool, String> {
+fn get_autostart_enabled(app: AppHandle) -> Result<bool, CommandError> {
     use tauri_plugin_autostart::ManagerExt;
-    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+    app.autolaunch().is_enabled().map_err(CommandError::from)
 }
 
 #[tauri::command]
-fn set_autostart_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
+fn set_autostart_enabled(app: AppHandle, enabled: bool) -> Result<(), CommandError> {
     use tauri_plugin_autostart::ManagerExt;
     let mgr = app.autolaunch();
     if enabled {
-        mgr.enable().map_err(|e| e.to_string())
+        mgr.enable().map_err(CommandError::from)
     } else {
-        mgr.disable().map_err(|e| e.to_string())
+        mgr.disable().map_err(CommandError::from)
     }
 }
 

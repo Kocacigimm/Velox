@@ -31,3 +31,45 @@ pub enum VeloxError {
 }
 
 pub type VeloxResult<T> = Result<T, VeloxError>;
+
+impl VeloxError {
+    /// Stable machine-readable code, used by the UI to localize messages.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::InvalidUrl(_) => "invalid_url",
+            Self::Http(_) => "http",
+            Self::HttpStatus { .. } => "http_status",
+            Self::Io(_) => "io",
+            Self::Database(_) => "database",
+            Self::NotFound(_) => "not_found",
+            Self::Cancelled => "cancelled",
+            Self::InvalidState(_) => "invalid_state",
+            Self::Join(_) => "join",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_variant_has_a_stable_code() {
+        let cases = [
+            (VeloxError::InvalidUrl("x".into()), "invalid_url"),
+            (
+                VeloxError::HttpStatus {
+                    status: 404,
+                    url: "x".into(),
+                },
+                "http_status",
+            ),
+            (VeloxError::NotFound("x".into()), "not_found"),
+            (VeloxError::Cancelled, "cancelled"),
+            (VeloxError::InvalidState("x".into()), "invalid_state"),
+        ];
+        for (err, expected) in cases {
+            assert_eq!(err.code(), expected);
+        }
+    }
+}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Film, ListVideo, Loader2, Search, X } from "lucide-react";
 import { api } from "../services/api";
 import { t } from "../i18n";
+import { localizeError } from "../utils";
 import type {
   MediaInfo,
   MediaProgressEvent,
@@ -74,7 +75,7 @@ export function MediaDownloadModal({ defaultDir, onClose }: MediaDownloadModalPr
         setSelectedFormatId(res.formats[0].formatId);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(localizeError(err));
     } finally {
       setProbing(false);
     }
@@ -96,7 +97,7 @@ export function MediaDownloadModal({ defaultDir, onClose }: MediaDownloadModalPr
     try {
       await api.pauseDownload(id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(localizeError(err));
     }
   };
 
@@ -120,7 +121,7 @@ export function MediaDownloadModal({ defaultDir, onClose }: MediaDownloadModalPr
           setQueuedCount((c) => c + 1);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(localizeError(err));
       } finally {
         setQueueing(false);
       }
@@ -138,7 +139,7 @@ export function MediaDownloadModal({ defaultDir, onClose }: MediaDownloadModalPr
         Boolean(chosen?.audioOnly),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(localizeError(err));
     }
   };
 
