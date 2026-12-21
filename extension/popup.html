@@ -64,6 +64,45 @@
       }
       button:disabled { opacity: 0.45; cursor: not-allowed; }
       .msg { margin-top: 6px; font-size: 11px; color: #a1a6b3; min-height: 14px; }
+      .recent {
+        margin-top: 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        padding-top: 8px;
+      }
+      .recent-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #a1a6b3;
+        margin-bottom: 4px;
+      }
+      .link-btn {
+        width: auto;
+        padding: 0;
+        background: none;
+        color: #818cf8;
+        font-size: 10px;
+        font-weight: 500;
+      }
+      #recentList {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 110px;
+        overflow-y: auto;
+      }
+      #recentList li {
+        padding: 3px 0;
+        font-size: 11px;
+        color: #c7cad3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
     </style>
   </head>
   <body>
@@ -80,6 +119,14 @@
     <input id="manualUrl" type="url" placeholder="https://..." />
     <button id="sendBtn" disabled>Velox'a Gönder</button>
     <div id="msg" class="msg"></div>
+
+    <div class="recent" id="recentWrap" hidden>
+      <div class="recent-header">
+        <span>Son gönderilenler</span>
+        <button id="clearRecent" class="link-btn" type="button">Temizle</button>
+      </div>
+      <ul id="recentList"></ul>
+    </div>
 
     <script src="popup.js"></script>
   </body>

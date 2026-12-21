@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:release": "npm run build && node scripts/stage-native-host.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "tauri": "tauri"

@@ -74,6 +74,16 @@ async function sendToVelox(url, fileName, headers) {
   }
 }
 
+// Keeps the last sent links so the popup can show them.
+async function rememberRecent(url, fileName) {
+  const { recent } = await storageGet({ recent: [] });
+  const next = [
+    { url, fileName: fileName || null, time: Date.now() },
+    ...recent.filter((item) => item.url !== url),
+  ].slice(0, 8);
+  await storageSet({ recent: next });
+}
+
 // Cookies of a URL as a single Cookie header value.
 function cookiesFor(url) {
   return new Promise((resolve) => {
@@ -118,7 +128,9 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
   if (!url || !/^https?:\/\//i.test(url)) return;
   if (!(await isAppOnline())) return;
   const headers = await headersFor(url, info.pageUrl);
-  await sendToVelox(url, undefined, headers);
+  if (await sendToVelox(url, undefined, headers)) {
+    await rememberRecent(url);
+  }
 });
 
 chrome.downloads.onCreated.addListener(async (item) => {
@@ -129,7 +141,9 @@ chrome.downloads.onCreated.addListener(async (item) => {
   // Forward cookies and the referrer: many hosts serve a login page (HTTP 200)
   // without them, and the browser download gets cancelled afterwards.
   const headers = await headersFor(url, item.referrer);
-  if (await sendToVelox(url, baseName(item.filename), headers)) {
+  const fileName = baseName(item.filename);
+  if (await sendToVelox(url, fileName, headers)) {
+    await rememberRecent(url, fileName);
     chrome.downloads.cancel(item.id, () => chrome.downloads.erase({ id: item.id }));
   }
 });

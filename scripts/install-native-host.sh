@@ -6,7 +6,7 @@
 set -euo pipefail
 
 HOST_NAME="com.velox.downloadmanager"
-EXT_ID="${1:-REPLACE_WITH_EXTENSION_ID}"
+EXT_ID="${1:-lmgihhhpbbkhhclpifbknbddjjeagbfg}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 EXE="$ROOT/target/release/velox-native-host"

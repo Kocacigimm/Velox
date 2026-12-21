@@ -3,6 +3,7 @@
   "name": "Velox Download Manager",
   "version": "0.1.0",
   "description": "Tarayıcı indirmelerini Velox çok parçalı indirme yöneticisine aktarır.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxh1Sco8Hf33Fe2owPHJuGOg8blcVwXy90aKgehY+fUFXbH58Ktun94u2+NTQzWL5+x8vdxh0xeOB7zP5rM/LjwrZMIp1J3qB+Yg4sktMqsI0jWVpe0sLrZQ+A/6l83QtGaK8moDCnxo7lIjVrYDsTMoU7KWQGHyyL60NA4bj0ihICRjYWub9n44nkzWriS5l2ZGMCuARrIollwuAV41HWrnxcZmGVsWJJIP/l/TaXfhurWIvk4SUYn9c4cL7NId0lQyMM6DIttUAB7GbO961VwQ26jgTbIShiR+jakaLmcT5MMgJR0jNbuRQbOUhSRr5Q5ZjQC7fLb/7wqfrWo8bJwIDAQAB",
   "permissions": ["downloads", "contextMenus", "storage", "cookies", "notifications", "nativeMessaging"],
   "host_permissions": ["http://127.0.0.1:41920/*", "http://*/*", "https://*/*"],
   "background": { "service_worker": "background.js" },

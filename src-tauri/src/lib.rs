@@ -1,4 +1,5 @@
 mod bridge;
+mod native_host;
 mod secrets;
 
 use std::collections::HashMap;
@@ -1212,6 +1213,20 @@ fn setup_tray(app: &AppHandle, lang: &str) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Used by the installer/uninstaller to register the browser native host.
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|arg| arg == "--register-native-host") {
+        if let Err(err) = native_host::register() {
+            eprintln!("native host kaydı başarısız: {err}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if args.iter().any(|arg| arg == "--unregister-native-host") {
+        native_host::unregister();
+        return;
+    }
+
     velox_core::models::migrate_legacy_data_dir();
     let db_path = default_data_dir().join("velox.db");
     let engine = VeloxEngine::new(&db_path).expect("failed to initialize VeloxEngine");

@@ -6,7 +6,7 @@
 # The Chrome extension id is shown on chrome://extensions after loading the
 # unpacked extension. Firefox uses the fixed id "velox@velox.local".
 param(
-    [string]$ChromeExtensionId = "REPLACE_WITH_EXTENSION_ID",
+    [string]$ChromeExtensionId = "lmgihhhpbbkhhclpifbknbddjjeagbfg",
     [string]$HostName = "com.velox.downloadmanager"
 )
 

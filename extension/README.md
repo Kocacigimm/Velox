@@ -21,7 +21,7 @@ Paketi indir, bir klasöre çıkar ve aşağıdaki gibi yükle. Uygulama içinde
 1. `chrome://extensions` (Edge'de `edge://extensions`) adresini aç.
 2. Sağ üstten **Geliştirici modu**nu aç.
 3. **Paketlenmemiş öğe yükle**ye tıklayıp bu `extension/` klasörünü seç.
-4. Uzantı kartındaki **ID**'yi kopyala.
+4. Uzantının kimliği sabittir (manifestteki `key` alanı sayesinde): `lmgihhhpbbkhhclpifbknbddjjeagbfg`
 
 ## Kurulum (Firefox)
 
@@ -49,7 +49,9 @@ powershell -ExecutionPolicy Bypass -File scripts\install-native-host.ps1 -Chrome
 ./scripts/install-native-host.sh <chrome-extension-id>
 ```
 
-Betik, tarayıcıların beklediği manifest dosyalarını ve kayıt girdilerini (Windows'ta `HKCU` registry anahtarları, Linux/macOS'ta `NativeMessagingHosts` klasörleri) oluşturur. Firefox manifesti sabit `velox@velox.local` id'siyle hazırdır; Chrome tarafı için adım 4'teki uzantı ID'sini vermen gerekir.
+Betik, tarayıcıların beklediği manifest dosyalarını ve kayıt girdilerini (Windows'ta `HKCU` registry anahtarları, Linux/macOS'ta `NativeMessagingHosts` klasörleri) oluşturur. Firefox manifesti sabit `velox@velox.local` id'siyle, Chrome manifesti sabit `lmgihhhpbbkhhclpifbknbddjjeagbfg` uzantı id'siyle hazırdır.
+
+Alternatif olarak uygulama içinden aynı kayıt yapılabilir: `velox-app.exe --register-native-host` (kaldırmak için `--unregister-native-host`). Windows kurulumcusu bunu otomatik yapar.
 
 ## Özellikler
 - İndirmeleri otomatik yakalama (popup üzerinden açıp kapatılabilir)
